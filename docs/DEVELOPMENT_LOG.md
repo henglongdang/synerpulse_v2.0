@@ -2,20 +2,17 @@
 
 ## Next session: start here
 
-**State at session 5 (2026-11-28):** v2.0 is **live** at https://synerpulse.onrender.com (Render free plan, `DEMO_MODE=true`), still running `8221c2e`. Session 5 fixed every Session 4 finding in code and verified the fixes locally (*Session 5* below). The fixes reach the live site only when `main` is pushed (Render auto-deploys it).
+**State at session 5 (2026-11-28):** v2.0 is **live** at https://synerpulse.onrender.com (Render free plan, `DEMO_MODE=true`) and runs `0ee6464`. Every Session 4 finding is fixed and **verified on the live site** (*Session 5 → Deployed* below).
 
 What remains, in priority order:
 
-1. **Deploy and verify.** Push `main`, then in the Render dashboard confirm the service has `TRUST_PROXY=cloudflare` and `DEMO_TIMEZONE=America/Los_Angeles` (Blueprint changes reach an existing service only through a Blueprint sync).
-   - Check that the `pk` in `RateLimit-Policy` stays the same across requests from one visitor.
-   - Check that `GET /api/auth/me` for the demo shows `America/Los_Angeles`, and that `/` shows the demo button.
-2. **Before ~2026-12-20: keep the database.** The Render free PostgreSQL was created around 2026-11-20, and free databases are time-limited (30 days under Render's terms when this was written; confirm the date in the dashboard). Upgrade the plan, or move `DATABASE_URL` to Neon or Supabase, before it expires. Otherwise every real account is lost.
-3. **Turn on real email (SMTP).** `EMAIL_TRANSPORT=console` means live password-reset emails never arrive. The reset page now says so (`/api/meta`), but a real user who forgets their password is still locked out.
-4. **Product decision: future-dated entries.** Current balances and net worth include entries dated after "today", while the net-worth history up to today does not. Decide whether "current" should exclude them (show them as *scheduled*), then change the balance queries (`accounts/service.ts`, `finance/service.ts`) and the dashboard together.
-5. **Logo decision.** The wordmark reads "PULSE" (the original FamilyPulse art), while the product is SynerPulse. Ask a designer; `brand/README.md` forbids redrawing it.
-6. **Hardening, from SECURITY_AND_PRIVACY.md:** Postgres row-level security as defence in depth, email verification, optional 2FA, and a shared rate-limit store before running several instances.
-7. **Features recorded as future work** (FEATURE_IMPLEMENTATION.md ⏳): edit-approval workflow, email and push delivery, receipt OCR, PDF/Excel export, a bank aggregator behind `FinancialDataProvider`, multi-currency, dark mode.
-8. **Accessibility follow-up:** on narrow screens the dashboard is reordered with CSS `order` (tips before goals), so visual order differs from DOM and focus order for those cards. Consider restructuring the DOM if an audit flags it.
+1. **Before ~2026-12-20: keep the database.** The Render free PostgreSQL was created around 2026-11-20, and free databases are time-limited (30 days under Render's terms when this was written; confirm the date in the dashboard). Upgrade the plan, or move `DATABASE_URL` to Neon or Supabase, before it expires. Otherwise every real account is lost.
+2. **Turn on real email (SMTP).** `EMAIL_TRANSPORT=console` means live password-reset emails never arrive. The reset page now says so (`/api/meta`), but a real user who forgets their password is still locked out.
+3. **Product decision: future-dated entries.** Current balances and net worth include entries dated after "today", while the net-worth history up to today does not. Decide whether "current" should exclude them (show them as *scheduled*), then change the balance queries (`accounts/service.ts`, `finance/service.ts`) and the dashboard together.
+4. **Logo decision.** The wordmark reads "PULSE" (the original FamilyPulse art), while the product is SynerPulse. Ask a designer; `brand/README.md` forbids redrawing it.
+5. **Hardening, from SECURITY_AND_PRIVACY.md:** Postgres row-level security as defence in depth, email verification, optional 2FA, and a shared rate-limit store before running several instances.
+6. **Features recorded as future work** (FEATURE_IMPLEMENTATION.md ⏳): edit-approval workflow, email and push delivery, receipt OCR, PDF/Excel export, a bank aggregator behind `FinancialDataProvider`, multi-currency, dark mode.
+7. **Accessibility follow-up:** on narrow screens the dashboard is reordered with CSS `order` (tips before goals), so visual order differs from DOM and focus order for those cards. Consider restructuring the DOM if an audit flags it.
 
 Housekeeping the user should know about:
 - During screenshotting, a stray folder was created at `C:\c\Users\dangh\AppData\Local\Temp\claude\…\scratchpad\shots` (2 PNGs, caused by a Git Bash path conversion). Removing it was blocked by a safety check, so the user can delete `C:\c` manually.
@@ -85,6 +82,21 @@ Every bug and improvement from Session 4 is fixed in code, except the logo decis
 | Playwright (desktop, iPhone 13, Pixel 7, iPad Mini) | 14 passed (new `public.spec`: homepage demo button, landmarks and links, offline start) |
 | ESLint, `tsc`, web and API builds | clean / success |
 | Local production build in demo mode, re-running the Session 4 audit script | axe: **0 violations** on the sign-in page and all 8 app pages, desktop and iPhone (was 2–3 per page). Demo button visible on `/` and after a reload. Demo zone `America/Los_Angeles`, Rent "In 3 days", members joined May 1. 12 demo sign-ins in a row → all 200. Three forged visitors behind one Cloudflare edge → three different rate-limit keys. `robots.txt` and `favicon.ico` 200, `sitemap.xml` 404, `X-Frame-Options: DENY`. |
+
+### Deployed
+- **`715e6bd`** (rebased onto the owner's README and license commits, then pushed). CI was green: checks, E2E on 4 devices, and the Docker smoke test. Render auto-deployed it, and 15 of 17 live checks passed. The two that failed: one visitor still got three rotating rate-limit keys.
+- **`0ee6464`**: the live chain turned out to be **4 hops** (visitor → Cloudflare → an internal Render proxy → load balancer → app), so `cloudflare` mode now also trusts private infrastructure addresses. On Render, an unset or `true` `TRUST_PROXY` now means `cloudflare`, so a Blueprint sync is no longer needed. `/api/health` reports `proxy: { trust, hops, resolvesVisitor }` without addresses.
+- **Live verification after `0ee6464`:** **17/17 checks** passed (scratchpad script `verify-live.cjs`):
+  - Health is on PostgreSQL, and the proxy summary reads `cloudflare`, 4 hops, `resolvesVisitor: true`.
+  - One visitor gets one rate-limit key over 10 requests, and a forged `X-Forwarded-For` changes nothing.
+  - `robots.txt`, `favicon.ico` and `og-image.png` return 200; `sitemap.xml` and `nope.txt` return 404.
+  - `X-Frame-Options: DENY`, link-preview tags carry the live origin, and `/api/meta` reports `emailDelivery:false`.
+  - Demo sign-in isn't counted by the login limiter. The demo is in `America/Los_Angeles`, members joined May 1, the card owes $1,185.85, and no tip repeats a category.
+- **Live browser re-audit:**
+  - axe finds **0 violations** on the sign-in page and all 8 app pages, desktop and iPhone.
+  - The demo button shows on `/`, `/ledger` and after a reload.
+  - No mobile tap target is under 24 px.
+- Throwaway probe accounts: the one used to test persistence was deleted (sign-in now returns 401).
 
 **Environment note:** `node_modules/@synerpulse/*` still linked to the project's old folder name (`FamilyPulse_v2.0`), so nothing resolved (`Cannot find module '@synerpulse/shared'`). `npm ci` re-linked them. Repeat it after renaming or moving the folder.
 
