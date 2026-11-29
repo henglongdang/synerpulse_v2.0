@@ -53,6 +53,14 @@ Demo data: the seed adds three splits (the brake repair 50/50 between Power and 
 | ESLint, `tsc`, web and API builds | clean / success |
 | Local production build in demo mode, axe on every new screen (budget month and week, planner, Split & settle, split tab, split editor) | 0 violations; no horizontal overflow on iPhone 13; no page errors |
 
+### Deployed
+- `ea8930e` pushed; Render auto-deployed it (new bundle live at 04:18 UTC). At startup the old demo had no splits, so it was re-seeded with the sample splits.
+- **Live check:** the 17 session-5 checks all pass, plus 11 session-6 checks:
+  - Balances: 3 sample splits and 1 settlement, summing to zero; suggestions Mary→Power $208.87 and Luna→Power $70.11.
+  - Calendar: 30 days and 8 bills. Weekly budget: lines present, bill categories left out. Forecast: `lowIncome` present.
+  - axe: no violations on Budget, Planner and Split & settle. No page errors.
+- **Portfolio:** the SynerPulse 2.0 section on henglongdang.github.io/home/research-finance.html now covers these features (commit `196b130` in `home`).
+
 ---
 
 ## Session 5 — 2026-11-28 (fixing the live-audit findings)
