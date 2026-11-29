@@ -20,6 +20,18 @@ Housekeeping the user should know about:
 
 ---
 
+## Session 8 — 2026-11-28 (one demo button per role)
+The sign-in page offered one demo button (the owner) although the sample household has four roles. It now has four: **Owner** (Merriwyn: full access), **Admin** (Pellan: budgets, bills, accounts and members), **Contributor** (Lunetta: adds entries, edits only Groceries and Dining out) and **Viewer** (Lirien: reads and comments). Visitors can see how permissions change the app.
+- **API:** `GET /api/demo` adds `accounts` (role, name, email and a one-line summary), built from `SAMPLE_USERS`; `email` stays for older clients. Demo sign-ins were already exempt from the login limiter (all `*@sample.synerpulse.test` addresses).
+- **Web:** `DemoCard` in `AuthPages.tsx` is a 2×2 grid of role buttons (one column under 380 px), and each shows "Signing in…" while it works.
+- **Fixed on the way:** the sign-in page had no `h1` on phones, because the brand panel holding it was `display: none` (axe `page-has-heading-one`). The panel is now visually hidden but kept for screen readers.
+- **Verification:**
+  - API: 141 tests on both drivers (new: four role sign-ins).
+  - Playwright: 19 tests (new: four buttons, and the Viewer signs in without "Add entry").
+  - axe: clean on the sign-in page, desktop and iPhone. Contributor and Admin buttons sign in with those roles.
+
+---
+
 ## Session 7 — 2026-11-28 (invented names for the sample data)
 The sample household used real-world names: the people were Mary Okafor, Power Lin, and Luna and Liam Okafor-Lin. Some institutions and merchants were real businesses or stock example names ("Northwind" is Microsoft's classic sample company; Harbor Credit Union, FreshMart and Brightline are real businesses). Everything was renamed to invented names.
 

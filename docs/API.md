@@ -39,7 +39,7 @@ Base path `/api`. JSON in and out. All money values are **integer cents**. Perce
 | POST `/notifications/:id/read` · POST `/notifications/read-all` · DELETE `/notifications/:id` | ✔ | Manage the inbox. |
 | GET `/integrations` | ✔ | Data-source status (manual, CSV, aggregator not configured). |
 | GET `/health` | – | `{ ok: true, database, proxy }`. `database` is `"postgres"` or `"embedded"`; the uptime check fails if production isn't on PostgreSQL. `proxy` is `{ trust, hops, resolvesVisitor }`, with no addresses: the `TRUST_PROXY` mode, the number of hops the request passed through, and whether the resolved client IP is a real visitor rather than a proxy. |
-| GET `/demo` | – | `{ enabled:false }`, or with `DEMO_MODE` on: the public demo login and its reset interval |
+| GET `/demo` | – | `{ enabled:false }`, or with `DEMO_MODE` on: `{ enabled, password, resetHours, accounts:[{role,name,email,summary}] }`, one sign-in per sample role (owner, admin, contributor, viewer). `email` (the owner) is kept for older clients. |
 | GET `/meta` | – | `{ emailDelivery }`: whether password-reset emails can reach people (always true outside production; in production only with `EMAIL_TRANSPORT=smtp`). The reset page explains the situation when it's false. |
 | POST `/client-errors` `{kind,message,stack?,path}` | – | Browser error report (204), written to the server log. `kind` is `error`, `unhandledrejection` or `render`; message ≤ 500 chars, stack ≤ 4000, path ≤ 200 (query strings and ids are stripped). 20/min. |
 

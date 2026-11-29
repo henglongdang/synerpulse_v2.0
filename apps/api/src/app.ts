@@ -24,7 +24,16 @@ import { privacyRouter } from './modules/privacy/routes';
 import { telemetryRouter } from './modules/telemetry/routes';
 import { splitsRouter } from './modules/splits/routes';
 import { providerStatuses } from './services/providers';
-import { DEMO_EMAIL_DOMAIN, DEMO_PASSWORD } from '@synerpulse/shared';
+import { DEMO_PASSWORD } from '@synerpulse/shared';
+import { SAMPLE_USERS } from './db/seed';
+
+/** What each sample role can do, shown on the sign-in page's demo buttons. */
+const DEMO_ROLE_SUMMARY: Record<(typeof SAMPLE_USERS)[number]['role'], string> = {
+  owner: 'Full access to every page and setting',
+  admin: 'Manages budgets, bills, accounts and members',
+  contributor: 'Adds entries; edits only Groceries and Dining out',
+  viewer: 'Reads and comments; can’t change anything',
+};
 
 /** Written into apps/web/index.html, replaced with the public origin when the page is served. */
 export const ORIGIN_PLACEHOLDER = '__SYNERPULSE_ORIGIN__';
@@ -90,7 +99,18 @@ export function createApp() {
   api.get('/integrations', requireAuth, (_req, res) => res.json({ providers: providerStatuses() }));
   // Public demo availability (the demo credentials are intentionally public, and only these are exposed).
   api.get('/demo', (_req, res) =>
-    res.json(config.demoMode ? { enabled: true, email: `merriwyn@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD, resetHours: config.demoResetHours } : { enabled: false }),
+    res.json(
+      config.demoMode
+        ? {
+            enabled: true,
+            // `email` (the owner) is kept for older clients; `accounts` lists one sign-in per role.
+            email: SAMPLE_USERS[0].email,
+            password: DEMO_PASSWORD,
+            resetHours: config.demoResetHours,
+            accounts: SAMPLE_USERS.map((u) => ({ role: u.role, name: u.name, email: u.email, summary: DEMO_ROLE_SUMMARY[u.role] })),
+          }
+        : { enabled: false },
+    ),
   );
   // Public server facts the sign-in pages need. In development the console transport is the intended email channel.
   api.get('/meta', (_req, res) => res.json({ emailDelivery: !config.isProd || deps().email.transport === 'smtp' }));

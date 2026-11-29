@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarClock, Compass, MessagesSquare, PanelsTopLeft } from 'lucide-react';
+import { ROLE_LABELS, type Role } from '@synerpulse/shared/client';
 import { api, ApiError } from '../../lib/api';
 import { meKey } from '../../lib/session';
 import { Button, Field, FormError, Input } from '../../components/ui';
@@ -63,52 +64,71 @@ function useAfterAuth() {
   };
 }
 
+interface DemoAccount {
+  role: Role;
+  name: string;
+  email: string;
+  summary: string;
+}
+
 interface DemoInfo {
   enabled: boolean;
   email?: string;
   password?: string;
   resetHours?: number;
+  /** One sign-in per role (newer servers). */
+  accounts?: DemoAccount[];
 }
 
-/** Public deployments run a shared, fictional demo household; this offers a one-click way in. */
+/**
+ * Public deployments run a shared, fictional demo household. One button per role, so visitors can
+ * see how the app changes with permissions: the owner sees everything, the viewer can only read.
+ */
 function DemoCard() {
   const after = useAfterAuth();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<string | null>(null);
   const [error, setError] = useState<unknown>(null);
   const demo = useQuery({ queryKey: ['demo-info'], queryFn: () => api.get<DemoInfo>('/demo'), staleTime: Infinity, retry: false });
   if (!demo.data?.enabled) return null;
+  const accounts: DemoAccount[] = demo.data.accounts?.length
+    ? demo.data.accounts
+    : [{ role: 'owner', name: 'Demo owner', email: demo.data.email!, summary: 'Full access to every page and setting' }];
+  async function signInAs(a: DemoAccount) {
+    setLoading(a.email);
+    setError(null);
+    try {
+      await api.post('/auth/login', { email: a.email, password: demo.data!.password });
+      await after();
+    } catch (e) {
+      setError(e);
+    } finally {
+      setLoading(null);
+    }
+  }
   return (
     <div className="demo-card">
       <div className="cluster" style={{ gap: 8, flexWrap: 'nowrap', alignItems: 'flex-start' }}>
         <Compass size={18} style={{ flex: 'none', marginTop: 2, color: 'var(--forest-700)' }} aria-hidden />
         <div>
-          <strong>Just looking?</strong>
+          <strong>Explore the demo household</strong>
           <div className="small muted">
-            Explore a fictional family’s finances: budgets, a shared ledger and the planner. It’s shared with other visitors and resets every{' '}
-            {demo.data.resetHours && demo.data.resetHours !== 24 ? `${demo.data.resetHours} hours` : 'day'}.
+            A fictional family’s finances, shared with other visitors and reset every{' '}
+            {demo.data.resetHours && demo.data.resetHours !== 24 ? `${demo.data.resetHours} hours` : 'day'}. Pick a member to see the app through their role.
           </div>
         </div>
       </div>
       <FormError error={error} />
-      <Button
-        variant="accent"
-        block
-        loading={loading}
-        onClick={async () => {
-          setLoading(true);
-          setError(null);
-          try {
-            await api.post('/auth/login', { email: demo.data!.email, password: demo.data!.password });
-            await after();
-          } catch (e) {
-            setError(e);
-          } finally {
-            setLoading(false);
-          }
-        }}
-      >
-        Explore the demo household
-      </Button>
+      <div className="demo-roles" role="group" aria-label="Sign in to the demo as">
+        {accounts.map((a) => (
+          <button key={a.email} type="button" className="demo-role" onClick={() => signInAs(a)} disabled={loading !== null} aria-busy={loading === a.email}>
+            <span className="demo-role-head">
+              <strong>{ROLE_LABELS[a.role]}</strong>
+              <span className="muted">{a.name.split(' ')[0]}</span>
+            </span>
+            <span className="xs muted">{loading === a.email ? 'Signing in…' : a.summary}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

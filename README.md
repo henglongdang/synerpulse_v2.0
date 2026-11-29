@@ -12,7 +12,7 @@ The conference slides and the original Figma wireframes are in `HCII 2025 Intern
 
 > **Status:** feature-complete v2.0. CI builds and tests everything, including the Docker image, on every push.
 
-**Live demo: https://synerpulse.onrender.com.** Choose *Explore the demo household* to look around a fictional family's finances without signing up. It runs on Render's free plan, so the first visit after a quiet spell can take up to a minute to wake up.
+**Live demo: https://synerpulse.onrender.com.** Under *Explore the demo household*, pick one of four family members (Owner, Admin, Contributor or Viewer) to look around a fictional family's finances without signing up, and see how the app changes with each role. It runs on Render's free plan, so the first visit after a quiet spell can take up to a minute to wake up.
 
 
 ## Quick start
@@ -52,7 +52,7 @@ In development, password-reset and invitation emails are printed to the API cons
 
 The button creates the web app and a PostgreSQL database on [Render](https://render.com) from `render.yaml`. You sign in with GitHub and confirm. The site then offers both:
 - **Create your own account**: a fresh, blank household for real use.
-- **Explore the demo household**: one click into a fictional family's finances. Demo accounts can't change passwords, delete things or invite people, and the demo resets daily, so visitors can't spoil it for each other.
+- **Explore the demo household**: one click into a fictional family's finances, as any of its four members (Owner, Admin, Contributor, Viewer). Demo accounts can't change passwords, delete things or invite people, and the demo resets daily, so visitors can't spoil it for each other.
 
 See `docs/DEPLOYMENT.md` for free-tier limits, email setup and a custom domain.
 

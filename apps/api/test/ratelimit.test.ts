@@ -58,6 +58,18 @@ describe('rate limiting with the public demo on', () => {
     await resetDemo(database.db, 'America/Los_Angeles');
   });
 
+  it('offers one demo sign-in per role, all of which work', async () => {
+    // A fresh app: routes read the configuration captured when the app is created.
+    const res = await request(createApp()).get('/api/demo');
+    expect(res.body.enabled).toBe(true);
+    expect(res.body.accounts.map((a: { role: string }) => a.role)).toEqual(['owner', 'admin', 'contributor', 'viewer']);
+    expect(res.body.email).toBe(res.body.accounts[0].email); // kept for older clients
+    for (const a of res.body.accounts as { email: string; summary: string }[]) {
+      expect(a.summary.length).toBeGreaterThan(10);
+      expect((await post('/api/auth/login', { email: a.email, password: res.body.password })).status).toBe(200);
+    }
+  });
+
   it('lets many visitors on one network open the demo (15 sign-ins in a row)', async () => {
     const statuses: number[] = [];
     for (let i = 0; i < 15; i++) statuses.push((await post('/api/auth/login', { email: `merriwyn@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD })).status);

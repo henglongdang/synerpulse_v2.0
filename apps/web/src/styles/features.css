@@ -214,3 +214,42 @@
   background: var(--leaf-100);
   color: var(--forest-700);
 }
+
+/* ------------------------------------------------------------ demo sign-in by role (session 8) */
+.demo-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+.demo-role {
+  display: grid;
+  gap: 2px;
+  min-height: 64px;
+  padding: var(--s-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--ink-900);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.demo-role:hover:not(:disabled) {
+  border-color: var(--forest-700);
+  background: var(--surface-hover);
+}
+.demo-role:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+.demo-role-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s-2);
+  font-size: var(--text-sm);
+}
+@media (max-width: 380px) {
+  .demo-roles {
+    grid-template-columns: 1fr;
+  }
+}
