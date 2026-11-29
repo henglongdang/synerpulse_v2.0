@@ -1,0 +1,4 @@
+# SynerPulse: the public pages are the sign-in and demo entry; everything else is private household data.
+User-agent: *
+Disallow: /api/
+Allow: /

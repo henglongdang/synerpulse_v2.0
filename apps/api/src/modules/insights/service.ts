@@ -43,7 +43,7 @@ export function budgetTips(b: BudgetMonthDTO, currency: string): SmartTipDTO[] {
           id: `near:${l.categoryId}`,
           kind: 'near_limit',
           severity: 'warning',
-          title: `You're close to your limit in ${l.categoryName.toLowerCase()}`,
+          title: `${l.categoryName} is close to its limit`,
           detail: `${formatCents(l.remainingCents, currency)} left with about ${daysLeftPct}% of the month to go. Consider revising.`,
           basis: `${Math.floor(l.usedBp / 100)}% of the ${formatCents(l.budgetCents, currency)} budget used; tips appear at 80%.`,
           link: '/budget',
@@ -102,6 +102,15 @@ export async function aboveUsualTips(exec: Executor, householdId: string, userId
     }
   }
   return tips.slice(0, 3);
+}
+
+/**
+ * One tip per category: an over-budget or near-limit tip already says the category is running hot,
+ * so the "higher than usual" tip for the same category is dropped (live-audit finding S4-3).
+ */
+export function dropRepeatedCategoryTips(tips: SmartTipDTO[]): SmartTipDTO[] {
+  const budgeted = new Set(tips.filter((t) => t.kind === 'over_limit' || t.kind === 'near_limit').map((t) => t.id.slice(t.id.indexOf(':') + 1)));
+  return tips.filter((t) => !(t.kind === 'above_usual' && budgeted.has(t.id.slice(t.id.indexOf(':') + 1))));
 }
 
 /** Same merchant charged in 3+ of the last 4 months at a steady amount, not yet tracked as a bill. */

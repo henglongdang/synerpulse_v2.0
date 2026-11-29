@@ -28,6 +28,19 @@ describe('registration & login', () => {
     expect((await c.get('/api/auth/me')).body.user.email).toBe('ada@example.test');
   });
 
+  it('signs back in later, on another device, however the email is typed (user report 2026-11-28)', async () => {
+    const password = '  Spaces and Caps count!  ';
+    const reg = await client(env.app).post('/api/auth/register', { name: 'Returning', email: 'Returning.User@Example.test', password });
+    expect(reg.status).toBe(201);
+    await client(env.app).post('/api/auth/logout');
+    for (const email of ['returning.user@example.test', ' RETURNING.USER@EXAMPLE.TEST ', 'Returning.User@Example.test']) {
+      const res = await client(env.app).post('/api/auth/login', { email, password });
+      expect(res.status, email).toBe(200);
+    }
+    // The password itself is exact: no trimming or case folding.
+    expect((await client(env.app).post('/api/auth/login', { email: 'returning.user@example.test', password: password.trim() })).status).toBe(401);
+  });
+
   it('rejects weak passwords and invalid emails with field details', async () => {
     const res = await client(env.app).post('/api/auth/register', { name: 'X', email: 'nope', password: 'short' });
     expect(res.status).toBe(400);

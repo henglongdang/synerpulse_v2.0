@@ -8,6 +8,7 @@ import { logger } from './lib/logger';
 import { errorHandler, notFoundHandler } from './lib/errors';
 import { csrfGuard, loadHousehold, requireAuth } from './lib/http';
 import { apiLimiter } from './lib/rateLimit';
+import { expressTrustProxy } from './lib/proxy';
 import { loadSession } from './modules/auth/session';
 import { authRouter } from './modules/auth/routes';
 import { householdRouter, householdsRootRouter } from './modules/households/routes';
@@ -20,14 +21,18 @@ import { rulesRouter } from './modules/rules/routes';
 import { activityRouter, notificationsRouter } from './modules/activity/routes';
 import { importsRouter } from './modules/imports/routes';
 import { privacyRouter } from './modules/privacy/routes';
+import { telemetryRouter } from './modules/telemetry/routes';
 import { providerStatuses } from './services/providers';
 import { DEMO_EMAIL_DOMAIN, DEMO_PASSWORD } from '@synerpulse/shared';
+
+/** Written into apps/web/index.html, replaced with the public origin when the page is served. */
+export const ORIGIN_PLACEHOLDER = '__SYNERPULSE_ORIGIN__';
 
 export function createApp() {
   const { config } = deps();
   const app = express();
   app.disable('x-powered-by');
-  if (config.trustProxy) app.set('trust proxy', 1);
+  if (config.trustProxy !== false) app.set('trust proxy', expressTrustProxy(config.trustProxy));
 
   app.use(
     helmet({
@@ -49,6 +54,7 @@ export function createApp() {
         },
       },
       crossOriginEmbedderPolicy: false,
+      xFrameOptions: { action: 'deny' }, // matches the CSP's frame-ancestors 'none'
       referrerPolicy: { policy: 'same-origin' },
       hsts: config.isProd ? { maxAge: 31_536_000, includeSubDomains: true } : false,
     }),
@@ -74,12 +80,17 @@ export function createApp() {
     next();
   });
 
-  api.get('/health', (_req, res) => res.json({ ok: true }));
+  // `database` lets monitoring catch a production server that lost its DATABASE_URL: the embedded
+  // database lives on the instance disk, which many hosts wipe on every restart.
+  api.get('/health', (_req, res) => res.json({ ok: true, database: config.databaseUrl ? 'postgres' : 'embedded' }));
   api.get('/integrations', requireAuth, (_req, res) => res.json({ providers: providerStatuses() }));
   // Public demo availability (the demo credentials are intentionally public, and only these are exposed).
   api.get('/demo', (_req, res) =>
     res.json(config.demoMode ? { enabled: true, email: `mary@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD, resetHours: config.demoResetHours } : { enabled: false }),
   );
+  // Public server facts the sign-in pages need. In development the console transport is the intended email channel.
+  api.get('/meta', (_req, res) => res.json({ emailDelivery: !config.isProd || deps().email.transport === 'smtp' }));
+  api.use('/', telemetryRouter);
   api.use('/auth', authRouter);
   api.use('/me', privacyRouter);
   api.use('/notifications', notificationsRouter);
@@ -104,6 +115,13 @@ export function createApp() {
   // Single-origin production deploy: serve the built web app with SPA fallback.
   if (config.webDistDir && fs.existsSync(path.join(config.webDistDir, 'index.html'))) {
     const dist = config.webDistDir;
+    // Link-preview tags need absolute URLs, so the public origin is filled in once at startup.
+    const indexHtml = fs.readFileSync(path.join(dist, 'index.html'), 'utf8').replaceAll(ORIGIN_PLACEHOLDER, config.appOrigin);
+    const sendIndex = (res: express.Response) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.type('html').send(indexHtml);
+    };
+    app.get('/index.html', (_req, res) => sendIndex(res));
     app.use(
       express.static(dist, {
         index: false,
@@ -113,9 +131,14 @@ export function createApp() {
         },
       }),
     );
-    app.get(/^(?!\/api\/).*/, (_req, res) => {
-      res.setHeader('Cache-Control', 'no-cache');
-      res.sendFile(path.join(dist, 'index.html'));
+    app.get(/^(?!\/api\/).*/, (req, res) => {
+      // A missing file (robots.txt, favicon.ico, sitemap.xml, an old asset) is a real 404, not the
+      // app's HTML with status 200. App routes never end in a file extension.
+      if (/\.[a-z0-9]+$/i.test(req.path)) {
+        res.status(404).type('text/plain').send('Not found');
+        return;
+      }
+      sendIndex(res);
     });
   }
 

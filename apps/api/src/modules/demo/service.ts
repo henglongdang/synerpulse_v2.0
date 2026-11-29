@@ -11,7 +11,7 @@ import { logger } from '../../lib/logger';
  * Resetting deletes the sample household(s) and the demo users (their sessions go with them),
  * then seeds a fresh copy, so whatever visitors changed is undone.
  */
-export async function resetDemo(db: DB): Promise<void> {
+export async function resetDemo(db: DB, timezone: string = deps().config.demoTimezone): Promise<void> {
   const sampleHouseholds = (await db.select({ id: households.id }).from(households).where(eq(households.isSample, true))).map((h) => h.id);
   await db.transaction(async (tx) => {
     if (sampleHouseholds.length) {
@@ -20,7 +20,8 @@ export async function resetDemo(db: DB): Promise<void> {
     }
     await tx.delete(users).where(like(users.email, `%@${DEMO_EMAIL_DOMAIN}`));
   });
-  await seed(db);
+  // The server usually runs in UTC; the demo household gets a real zone so its "today" matches visitors' (S4-1).
+  await seed(db, { timezone });
 }
 
 /**
@@ -28,14 +29,20 @@ export async function resetDemo(db: DB): Promise<void> {
  * Age-based (not a fixed timer) so it stays correct on hosts that sleep idle services.
  * Returns what it did.
  */
-export async function ensureDemo(db: DB, maxAgeHours: number, now = new Date()): Promise<'created' | 'reset' | 'fresh'> {
-  const [existing] = await db.select({ createdAt: households.createdAt }).from(households).where(eq(households.isSample, true)).limit(1);
+export async function ensureDemo(db: DB, maxAgeHours: number, now = new Date(), timezone: string = deps().config.demoTimezone): Promise<'created' | 'reset' | 'fresh'> {
+  const [existing] = await db
+    .select({ createdAt: households.createdAt, timezone: households.timezone })
+    .from(households)
+    .where(eq(households.isSample, true))
+    .limit(1);
   if (!existing) {
-    await resetDemo(db);
+    await resetDemo(db, timezone);
     return 'created';
   }
-  if (maxAgeHours > 0 && now.getTime() - existing.createdAt.getTime() >= maxAgeHours * 3_600_000) {
-    await resetDemo(db);
+  const expired = maxAgeHours > 0 && now.getTime() - existing.createdAt.getTime() >= maxAgeHours * 3_600_000;
+  // A changed DEMO_TIMEZONE takes effect at once instead of at the next scheduled reset.
+  if (expired || existing.timezone !== timezone) {
+    await resetDemo(db, timezone);
     return 'reset';
   }
   return 'fresh';

@@ -32,6 +32,8 @@ Full-stack implementation of the HCII 2025 paper *Revolutionizing Household Fina
 - Use the shared `ui.tsx` components, not new variants. Charts follow the dataviz rules: legend for ≥ 2 series, a table view, a true minus sign, one tick style per axis.
 - Windows/Git Bash: pass Windows paths to Node scripts (`cygpath -w`), set `MSYS_NO_PATHCONV=1` for `/`-style args, and avoid heredocs that contain typographic quotes (use the Write tool). Editors may turn `﻿` into a raw BOM, so use `charCodeAt(0) === 0xfeff`.
 - **Background servers on Windows.** Stopping the shell (TaskStop) leaves child `node` processes running, which lock `node_modules` and ports. Afterwards, stop leftovers in PowerShell: `Get-CimInstance Win32_Process -Filter "Name = 'node.exe'" | ? CommandLine -match 'SynerPulse' | % { Stop-Process -Id $_.ProcessId -Force }`.
-- If `npm ls` crashes or packages vanish after an aborted install, run `npm ci` (after stopping servers).
+- If `npm ls` crashes or packages vanish after an aborted install, run `npm ci` (after stopping servers). Also run it after renaming or moving the repo folder: workspace links in `node_modules/@synerpulse/*` point to the old path ("Cannot find module '@synerpulse/shared'").
+- **Render:** never rename the service or database in `render.yaml` (a renamed database is a new, empty one, and accounts were lost this way on 2026-11-20). Rate limits key on `req.ip`, so keep `TRUST_PROXY=cloudflare` there (`lib/proxy.ts`). Production refuses the embedded database unless `ALLOW_EMBEDDED_DB=true`.
+- Many repo files use CRLF line endings: scripted multi-line string replacements silently miss, so use the Edit tool.
 - In bash, don't chain `git commit` after a `grep` of test output: `grep` succeeds even when tests fail. Check the suites first.
 - Commit messages end with the Co-Authored-By line given in the session; commit at milestones.

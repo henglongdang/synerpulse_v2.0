@@ -22,6 +22,7 @@ import { signOut, useHousehold } from '../lib/session';
 import { flushOutbox, useOnline, useOutbox } from '../lib/outbox';
 import { useToast } from '../lib/toast';
 import { useInvalidate } from '../lib/queries';
+import { initials } from '../lib/format';
 import { Avatar, Button, IconButton, Menu } from './ui';
 import { EntryDialogProvider, useEntryDialog } from '../features/entry/EntryDialog';
 
@@ -56,7 +57,8 @@ function UserMenu() {
       align="right"
       width={260}
       trigger={(p) => (
-        <button className="avatar-btn" aria-label="Account menu" {...p}>
+        // The name starts with the visible initials, so speech-input users can say what they see (WCAG 2.5.3).
+        <button className="avatar-btn" aria-label={`${initials(me.user.name)}, account menu`} {...p}>
           <Avatar id={me.user.id} name={me.user.name} />
         </button>
       )}
@@ -120,8 +122,10 @@ function HouseholdSwitcher() {
       align="left"
       width={240}
       trigger={(p) => (
-        <button className="household-switch" {...p} aria-label={`Household: ${household.name}`}>
-          <Home size={18} style={{ flex: 'none' }} />
+        <button className="household-switch" {...p}>
+          {/* Named by its visible text (WCAG 2.5.3), with a hidden prefix saying what it does. */}
+          <span className="sr-only">Switch household: </span>
+          <Home size={18} style={{ flex: 'none' }} aria-hidden />
           <span className="hs-text grow" style={{ minWidth: 0 }}>
             <span className="truncate" style={{ display: 'block', fontWeight: 600, fontSize: 'var(--text-sm)' }}>
               {household.name}
@@ -223,7 +227,7 @@ function Shell() {
 
       <div className="main">
         {household.isSample && (
-          <div className="sample-bar" role="note">
+          <section className="sample-bar" aria-label="Demo notice">
             {isDemoEmail(me.user.email) ? (
               <>
                 Shared demo with fictional data, reset daily.{' '}
@@ -240,7 +244,7 @@ function Shell() {
             ) : (
               'Sample household — all names and figures are fictional demo data.'
             )}
-          </div>
+          </section>
         )}
         {!online && (
           <div className="offline-bar" role="status">

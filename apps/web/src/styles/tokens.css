@@ -33,7 +33,7 @@
   --ink-on-dark: #f2fbf4;
 
   /* Status (reserved: always paired with an icon + label) */
-  --good-600: #1a7f3c;
+  --good-600: #187a39; /* 4.76:1 on --good-100 badges, 5.4:1 on white (was #1a7f3c, 4.46:1 on badges) */
   --good-100: #e3f5e8;
   --warn-600: #995c00;
   --warn-500: #e8a317;

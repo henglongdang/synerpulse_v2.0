@@ -1,4 +1,5 @@
 import { bootstrap } from './bootstrap';
+import { loadConfig } from './config';
 import { createApp } from './app';
 import { deps } from './lib/deps';
 import { logger } from './lib/logger';
@@ -7,7 +8,17 @@ import { purgeExpiredSessions } from './modules/auth/session';
 import { startDemoScheduler } from './modules/demo/service';
 
 async function main() {
-  const { database, config } = await bootstrap();
+  const preflight = loadConfig();
+  if (preflight.isProd && !preflight.databaseUrl && !preflight.allowEmbeddedDb) {
+    // Without PostgreSQL the embedded database lives on the instance disk. Hosts such as Render's
+    // free plan wipe that disk on every restart, deploy and wake from sleep, so accounts would
+    // silently vanish ("I registered, now it says I have no account"). Refuse instead.
+    logger.fatal(
+      'DATABASE_URL is not set. Refusing to start in production on the embedded database, because accounts would be lost whenever the instance restarts. Attach PostgreSQL (DATABASE_URL), or set ALLOW_EMBEDDED_DB=true for a throwaway trial on a persistent disk. See docs/DEPLOYMENT.md.',
+    );
+    process.exit(1);
+  }
+  const { database, config } = await bootstrap({ config: preflight });
   const app = createApp();
   const server = app.listen(config.port, () => {
     logger.info(

@@ -46,9 +46,14 @@ export function AuthLayout({ children }: { children: ReactNode }) {
           (Dang & Ding, HCI International 2025).
         </p>
       </aside>
-      <div className="auth-form-wrap">{children}</div>
+      <main className="auth-form-wrap">{children}</main>
     </div>
   );
+}
+
+/** Public facts about this server that change what the sign-in pages offer. */
+function useServerMeta() {
+  return useQuery({ queryKey: ['server-meta'], queryFn: () => api.get<{ emailDelivery: boolean }>('/meta'), staleTime: Infinity, retry: false });
 }
 
 function useAfterAuth() {
@@ -159,7 +164,8 @@ export function LoginPage() {
             Create an account
           </Link>
         </p>
-        {!from && <DemoCard />}
+        {/* Hidden only for invitation links: visitors redirected from "/" or a shared app link should still see the demo. */}
+        {!from?.startsWith('/invite/') && <DemoCard />}
       </form>
     </AuthLayout>
   );
@@ -240,6 +246,7 @@ export function ForgotPasswordPage() {
     }
   }
   const fe = error instanceof ApiError ? error : null;
+  const meta = useServerMeta();
   return (
     <AuthLayout>
       <form className="auth-form" onSubmit={submit} noValidate>
@@ -250,7 +257,12 @@ export function ForgotPasswordPage() {
             We’ll email you a link that works once and expires in 30 minutes.
           </p>
         </div>
-        {sent ? (
+        {meta.data && !meta.data.emailDelivery ? (
+          <div className="form-banner warn" role="status">
+            This server can’t send email yet, so a reset link can’t reach you. If you’re locked out, contact whoever runs this site and ask them to set up email
+            delivery.
+          </div>
+        ) : sent ? (
           <div className="form-banner success" role="status">
             {sent}
           </div>

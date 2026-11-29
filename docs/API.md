@@ -14,7 +14,7 @@ Base path `/api`. JSON in and out. All money values are **integer cents**. Perce
 | Concurrency | Transaction edits require `expectedVersion`. A mismatch returns 409 with `current` (the server copy). |
 | Idempotency | Creating a transaction or transfer accepts `clientRequestId` (UUID). A retry returns the original with **200** instead of 201. |
 | Caching | All API responses send `Cache-Control: no-store`. |
-| Rate limits | Login 10 per 15 min (per IP and email), register 10/h, password reset 5/h, uploads 60/h, everything 300/min. |
+| Rate limits | Login: 10 **failed** attempts per 15 min per IP and email (successful sign-ins don't count, and the public demo account is exempt in demo mode). Register 10/h, password reset 5/h, uploads 60/h, browser error reports 20/min, everything 300/min. Limits key on the client IP, so `TRUST_PROXY` must match the proxies in front of the app (`cloudflare` on Render). |
 | Size limits | JSON bodies ≤ 1.2 MB; uploads ≤ `MAX_UPLOAD_MB` (5 MB). |
 
 ## Auth & profile: `/api/auth`, `/api/me`
@@ -38,8 +38,10 @@ Base path `/api`. JSON in and out. All money values are **integer cents**. Perce
 | GET `/notifications?unread&limit` | ✔ | Your inbox plus unread count. |
 | POST `/notifications/:id/read` · POST `/notifications/read-all` · DELETE `/notifications/:id` | ✔ | Manage the inbox. |
 | GET `/integrations` | ✔ | Data-source status (manual, CSV, aggregator not configured). |
-| GET `/health` | – | `{ ok: true }` |
+| GET `/health` | – | `{ ok: true, database }`, where `database` is `"postgres"` or `"embedded"`. The uptime check fails if production isn't on PostgreSQL. |
 | GET `/demo` | – | `{ enabled:false }`, or with `DEMO_MODE` on: the public demo login and its reset interval |
+| GET `/meta` | – | `{ emailDelivery }`: whether password-reset emails can reach people (always true outside production; in production only with `EMAIL_TRANSPORT=smtp`). The reset page explains the situation when it's false. |
+| POST `/client-errors` `{kind,message,stack?,path}` | – | Browser error report (204), written to the server log. `kind` is `error`, `unhandledrejection` or `render`; message ≤ 500 chars, stack ≤ 4000, path ≤ 200 (query strings and ids are stripped). 20/min. |
 
 ## Households, members, invitations
 

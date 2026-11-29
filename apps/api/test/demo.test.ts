@@ -87,6 +87,34 @@ describe('public demo accounts', () => {
     expect(await ensureDemo(env.database.db, 0, new Date(Date.now() + 999 * 3_600_000))).toBe('fresh'); // 0 = never reset
   });
 
+  it('seeds the demo in DEMO_TIMEZONE, and a changed zone resets it at once (S4-1)', async () => {
+    const tzOf = async () => {
+      const c = await signInMary();
+      return (await c.get('/api/auth/me')).body.households[0].timezone as string;
+    };
+    await resetDemo(env.database.db, 'America/Los_Angeles');
+    expect(await tzOf()).toBe('America/Los_Angeles');
+    expect(await ensureDemo(env.database.db, 24, new Date(), 'America/Los_Angeles')).toBe('fresh');
+    expect(await ensureDemo(env.database.db, 24, new Date(), 'Europe/Berlin')).toBe('reset');
+    expect(await tzOf()).toBe('Europe/Berlin');
+    // The test config's default zone (America/Los_Angeles) is what the scheduler uses.
+    expect(await ensureDemo(env.database.db, 24)).toBe('reset');
+    expect(await tzOf()).toBe('America/Los_Angeles');
+  });
+
+  it('back-dates members, keeps a realistic card balance and uses fictional merchants (S4-5, S4-15)', async () => {
+    const c = await signInMary();
+    const h = (await c.get('/api/auth/me')).body.households[0].id;
+    const members = (await c.get(`/api/households/${h}/members`)).body.members as { joinedAt: string }[];
+    const sixMonthsAgo = Date.now() - 150 * 86_400_000;
+    for (const m of members) expect(new Date(m.joinedAt).getTime()).toBeLessThan(sixMonthsAgo);
+    const accounts = (await c.get(`/api/households/${h}/accounts`)).body.accounts as { type: string; balanceCents: number; creditLimitCents: number | null }[];
+    const card = accounts.find((a) => a.type === 'credit_card')!;
+    expect(card.balanceCents).toBeLessThan(0); // owes money: not drifting into credit
+    expect(-card.balanceCents).toBeLessThan(card.creditLimitCents!);
+    expect((await c.get(`/api/households/${h}/transactions?q=Fortnite`)).body.total).toBe(0);
+  });
+
   it('exposes the demo login only when demo mode is on', async () => {
     const res = await request(env.app).get('/api/demo');
     expect(res.body).toEqual({ enabled: false });

@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useCallback, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { HouseholdProvider, useMe } from './lib/session';
+import { ApiError } from './lib/api';
 import { ErrorState, PageLoading } from './components/ui';
+import { OfflineStart } from './components/OfflineStart';
 import { AppShell } from './components/AppShell';
 import { LoginPage, RegisterPage, ForgotPasswordPage, ResetPasswordPage } from './pages/auth/AuthPages';
 import { InvitePage } from './pages/auth/InvitePage';
@@ -43,9 +45,14 @@ export function App() {
   useDocumentTitle();
   const me = useMe();
   const location = useLocation();
+  const { refetch } = me;
+  const retryMe = useCallback(() => void refetch(), [refetch]);
 
   if (me.isLoading) return <PageLoading />;
-  if (me.isError) return <ErrorState error={me.error} onRetry={() => me.refetch()} />;
+  if (me.isError) {
+    if (me.error instanceof ApiError && me.error.isNetwork) return <OfflineStart onRetry={retryMe} />;
+    return <ErrorState error={me.error} onRetry={retryMe} />;
+  }
 
   const user = me.data;
   if (!user) {

@@ -12,6 +12,7 @@ The conference slides and the original Figma wireframes are in `HCII 2025 Intern
 
 > **Status:** feature-complete v2.0. CI builds and tests everything, including the Docker image, on every push.
 
+**Live demo: https://synerpulse.onrender.com.** Choose *Explore the demo household* to look around a fictional family's finances without signing up. It runs on Render's free plan, so the first visit after a quiet spell can take up to a minute to wake up.
 
 
 ## Quick start

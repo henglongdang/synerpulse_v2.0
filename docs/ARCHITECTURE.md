@@ -21,13 +21,13 @@ In development, Vite serves the web app on :5173 and proxies `/api` to the API o
 | Path | Responsibility |
 |---|---|
 | `packages/shared` | Contract shared by both sides: Zod request schemas, DTO types, the role and capability matrix, exact money helpers (cents, basis points, rounding), UTC calendar-date helpers. The web app uses it to validate early and hide controls; the API uses it to **enforce**. |
-| `apps/api/src/app.ts` | Middleware order: helmet (CSP, HSTS in production) → access log (method, path, status only) → JSON limit → cookies → rate limit → CSRF guard → session → `no-store` → routers → JSON 404 → error handler. |
-| `apps/api/src/lib` | Cross-cutting concerns: `http.ts` (auth, household membership loader, capability guard, CSRF, UUID params), `errors.ts` (safe error model, Zod → 400 details), `crypto.ts` (Argon2id, token hashing), `activity.ts` (audit log), `rateLimit.ts`, `deps.ts` (database, config and adapter container). |
-| `apps/api/src/modules/*` | Feature modules: `routes.ts` handles HTTP, validation and authorisation; `service.ts` holds business logic and queries. |
+| `apps/api/src/app.ts` | Middleware order: helmet (CSP, HSTS in production) → access log (method, path, status only) → JSON limit → cookies → rate limit → CSRF guard → session → `no-store` → routers → JSON 404 → error handler. With `WEB_DIST_DIR` it also serves the web app: static files, then the app shell for app routes (with the public origin written into the link-preview tags), and a plain 404 for any other path that ends in a file extension. |
+| `apps/api/src/lib` | Cross-cutting concerns: `http.ts` (auth, household membership loader, capability guard, CSRF, UUID params), `errors.ts` (safe error model, Zod → 400 details), `crypto.ts` (Argon2id, token hashing), `activity.ts` (audit log), `rateLimit.ts`, `proxy.ts` (which proxies may report the client IP: a hop count or `cloudflare`), `deps.ts` (database, config and adapter container). |
+| `apps/api/src/modules/*` | Feature modules: `routes.ts` handles HTTP, validation and authorisation; `service.ts` holds business logic and queries. `telemetry` receives browser error reports. |
 | Pure engines | `forecast/engine.ts` (cash-flow simulation), `rules/engine.ts` (automation), `finance/recurrence.ts` (schedules), `finance/goals.ts` (goal maths). No I/O, fully unit-tested. |
 | `apps/api/src/services` | Adapters for external systems: email, storage, financial-data providers (interface only). |
-| `apps/web/src/lib` | `api.ts` (fetch wrapper, typed errors), `session.tsx` (signed-in user, current household, scope), `queries.ts`, `outbox.ts` (offline queue), `toast.tsx`, `format.ts`. |
-| `apps/web/src/components` | Design-system components (`ui.tsx`), charts (`charts.tsx`), icons, app shell. |
+| `apps/web/src/lib` | `api.ts` (fetch wrapper, typed errors), `session.tsx` (signed-in user, current household, scope), `queries.ts`, `outbox.ts` (offline queue), `errorReporting.ts` (uncaught errors → `/api/client-errors`), `toast.tsx`, `format.ts`. |
+| `apps/web/src/components` | Design-system components (`ui.tsx`), charts (`charts.tsx`), icons, app shell, `ErrorBoundary` (a way out instead of a blank page), `OfflineStart` (opened without a connection). |
 | `apps/web/src/pages`, `features` | Screens and shared flows (the entry dialog, forms). |
 
 ## Request lifecycle (example: an edit to a shared ledger entry)

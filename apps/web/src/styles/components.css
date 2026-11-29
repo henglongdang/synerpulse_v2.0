@@ -1117,6 +1117,18 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-height: 24px;
+}
+/* Small text links in card headers and action rows: at least 24 px tall (WCAG 2.2 target size, 2.5.8). */
+.card-head > a,
+.cluster > a,
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+}
+a.cluster {
+  min-height: 24px;
 }
 .details summary::-webkit-details-marker {
   display: none;

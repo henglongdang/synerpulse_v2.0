@@ -1,6 +1,10 @@
 # Render Blueprint — one-click deploy of SynerPulse (web app + API) with PostgreSQL.
 # Use the "Deploy to Render" button in README.md, or Render dashboard → New → Blueprint → this repo.
 # Free plans have limits (idle services sleep; free databases expire) — see docs/DEPLOYMENT.md.
+#
+# ⚠ Never rename the service or the database below once the site has users. Render matches Blueprint
+#   resources by name, so a new name creates a NEW, EMPTY database and every existing account is left
+#   behind in the old one. That happened on 2026-11-20 (familypulse-db → synerpulse-db).
 services:
   - type: web
     name: synerpulse
@@ -15,8 +19,10 @@ services:
           name: synerpulse-db
           property: connectionString
       # Render terminates TLS in front of the app; APP_ORIGIN defaults to RENDER_EXTERNAL_URL.
+      # Traffic arrives Cloudflare → Render load balancer → app, so trusting a single hop would make
+      # every visitor share a Cloudflare edge IP in the rate limiter (S4-7). See apps/api/src/lib/proxy.ts.
       - key: TRUST_PROXY
-        value: 'true'
+        value: cloudflare
       # Fit comfortably in the free plan's 512 MB: measured peak ~200 MB with PostgreSQL attached.
       - key: NODE_OPTIONS
         value: --max-old-space-size=320
@@ -27,6 +33,9 @@ services:
         value: 'true'
       - key: DEMO_RESET_HOURS
         value: '24'
+      # The container runs in UTC; the demo household's "today" should match its visitors' (S4-1).
+      - key: DEMO_TIMEZONE
+        value: America/Los_Angeles
       # No email provider configured yet: reset/invite emails are written to the service log.
       # Set EMAIL_TRANSPORT=smtp and SMTP_URL in the dashboard to send real email.
       - key: EMAIL_TRANSPORT

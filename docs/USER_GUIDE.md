@@ -37,7 +37,7 @@ Joining someone else's household? Open the invitation link they sent you, then c
 - **Edit or delete:** deleted entries can be undone immediately and stay in the history. If someone else changed an entry while you were editing it, SynerPulse shows both versions and lets you choose.
 - **Breakdown:** what was spent in a month, by group (Living, Entertainment, Unexpected) and category. Tap a category to see its entries.
 - **Import a bank statement:** *Import CSV* → choose the account and file → match the columns → *Preview* → *Import*. Entries already in the account are detected and skipped.
-- **Offline?** You can still add entries. They show under *Saved on this device* and are sent automatically when you're back online.
+- **Offline?** If SynerPulse is already open when the connection drops, you can still add entries. They show under *Saved on this device* and are sent automatically when you're back online. The app can't *open* without a connection, because your financial data is never stored on the device. It tells you so and reloads by itself once you're back online.
 
 ## 5. Budget
 - Use the month arrows to look back or ahead.
@@ -82,4 +82,7 @@ Joining someone else's household? Open the invitation link they sent you, then c
 - **iPhone (Safari):** Share → *Add to Home Screen*.
 - **Android (Chrome):** menu → *Install app*.
 
-It opens like an app. Your financial data is always loaded fresh and is never stored for offline viewing.
+It opens like an app. Your financial data is always loaded fresh and is never stored for offline viewing, so opening the app needs a connection.
+
+## 11. Forgot your password?
+Choose *Forgot password?* on the sign-in page and SynerPulse emails you a link that works once, for 30 minutes. If the site you use hasn't set up email yet, that page says so. Ask whoever runs the site to set up email delivery or to help you back in.

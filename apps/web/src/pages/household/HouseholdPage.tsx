@@ -11,6 +11,7 @@ import {
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
   SUPPORTED_CURRENCIES,
+  todayInZone,
   type AccountDTO,
   type CategoryGroup,
   type InviteDTO,
@@ -127,7 +128,7 @@ function Members() {
                         )}
                       </div>
                     )}
-                    <div className="xs muted">Joined {shortDate(m.joinedAt.slice(0, 10), true)}</div>
+                    <div className="xs muted">Joined {shortDate(todayInZone(household.timezone, new Date(m.joinedAt)), true)}</div>
                   </div>
                   <div className="cluster">
                     {manageable && can('members.manage') && (

@@ -1,0 +1,47 @@
+name: Uptime
+
+# Checks the public site every 10 minutes. A failed run is the alert: GitHub emails the repository
+# owner when a scheduled workflow fails. The requests also keep Render's free instance awake
+# (it sleeps after ~15 idle minutes, and the next visitor waits through a cold start); one service
+# running all month fits inside the free plan's 750 instance-hours.
+# Notes: GitHub may delay scheduled runs at busy times, and it pauses schedules after 60 days without
+# repository activity (re-enable from the Actions tab). Forks don't run it (see `if:` below).
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    if: github.repository == 'henglongdang/synerpulse_v2.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SITE: https://synerpulse.onrender.com
+    steps:
+      - name: Health check (allows for a cold start)
+        run: |
+          for attempt in 1 2 3; do
+            out=$(curl -s -o /tmp/body -w '%{http_code} %{time_total}' --max-time 90 "$SITE/api/health" || true)
+            code=${out%% *}; secs=${out##* }
+            echo "attempt $attempt: HTTP $code in ${secs}s, body: $(head -c 100 /tmp/body 2>/dev/null)"
+            if [ "$code" = "200" ] && grep -q '"ok":true' /tmp/body; then
+              # Accounts only persist in PostgreSQL; the embedded database is wiped when the instance restarts.
+              if ! grep -q '"database":"postgres"' /tmp/body; then
+                echo "::error title=No persistent database::$SITE is not using PostgreSQL, so new accounts will be lost on restart"
+                exit 1
+              fi
+              echo "::notice title=Healthy::$SITE answered in ${secs}s"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error title=Site down::$SITE/api/health did not return ok after 3 attempts"
+          exit 1
+      - name: Home page serves the app
+        run: |
+          curl -sf --max-time 30 "$SITE/" | grep -q '<div id="root">' || { echo "::error::home page did not serve the app shell"; exit 1; }

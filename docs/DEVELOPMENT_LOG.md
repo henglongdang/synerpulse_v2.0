@@ -2,24 +2,175 @@
 
 ## Next session: start here
 
-**State at the end of session 2 (2026-11-19):** feature-complete for v2.0 and deployment-ready on paper.
-
-- Production build: the API bundle plus the web build, served from one origin, were verified in a browser under the production CSP.
-- Docker and compose files exist but are **unbuilt locally** (no Docker here). The CI workflow builds and smoke-tests the image once the repo is pushed to GitHub.
-- All documents the brief requires are written.
-- Every suite is green; see *Session 2 → Verification*.
+**State at session 5 (2026-11-28):** v2.0 is **live** at https://synerpulse.onrender.com (Render free plan, `DEMO_MODE=true`), still running `8221c2e`. Session 5 fixed every Session 4 finding in code and verified the fixes locally (*Session 5* below). The fixes reach the live site only when `main` is pushed (Render auto-deploys it).
 
 What remains, in priority order:
 
-1. **Go live (needs the owner's Render account).** Click the README's *Deploy to Render* button, sign in with GitHub, and apply the blueprint. Afterwards: check the public URL (sign-in page shows the demo card), add SMTP for real emails, and upgrade the free database before its time limit. Pushed: https://github.com/henglongdang/synerpulse_v2.0 (public). CI passed its first run, including the Docker build.
-2. **Product decision: future-dated entries.** Current balances and net worth include entries dated after "today", while the net-worth history up to today does not. Decide whether "current" should exclude them (show them as *scheduled*), then change the balance queries (`accounts/service.ts`, `finance/service.ts`) and the dashboard together.
-3. **Hardening, from SECURITY_AND_PRIVACY.md:** Postgres row-level security as defence in depth, email verification, optional 2FA, and a shared rate-limit store before running several instances.
-4. **Features recorded as future work** (FEATURE_IMPLEMENTATION.md ⏳): edit-approval workflow, email and push delivery, receipt OCR, PDF/Excel export, a bank aggregator behind `FinancialDataProvider`, multi-currency, dark mode.
-5. **Accessibility follow-up:** on narrow screens the dashboard is reordered with CSS `order` (tips before goals), so visual order differs from DOM and focus order for those cards. Consider restructuring the DOM if an audit flags it.
+1. **Deploy and verify.** Push `main`, then in the Render dashboard confirm the service has `TRUST_PROXY=cloudflare` and `DEMO_TIMEZONE=America/Los_Angeles` (Blueprint changes reach an existing service only through a Blueprint sync).
+   - Check that the `pk` in `RateLimit-Policy` stays the same across requests from one visitor.
+   - Check that `GET /api/auth/me` for the demo shows `America/Los_Angeles`, and that `/` shows the demo button.
+2. **Before ~2026-12-20: keep the database.** The Render free PostgreSQL was created around 2026-11-20, and free databases are time-limited (30 days under Render's terms when this was written; confirm the date in the dashboard). Upgrade the plan, or move `DATABASE_URL` to Neon or Supabase, before it expires. Otherwise every real account is lost.
+3. **Turn on real email (SMTP).** `EMAIL_TRANSPORT=console` means live password-reset emails never arrive. The reset page now says so (`/api/meta`), but a real user who forgets their password is still locked out.
+4. **Product decision: future-dated entries.** Current balances and net worth include entries dated after "today", while the net-worth history up to today does not. Decide whether "current" should exclude them (show them as *scheduled*), then change the balance queries (`accounts/service.ts`, `finance/service.ts`) and the dashboard together.
+5. **Logo decision.** The wordmark reads "PULSE" (the original FamilyPulse art), while the product is SynerPulse. Ask a designer; `brand/README.md` forbids redrawing it.
+6. **Hardening, from SECURITY_AND_PRIVACY.md:** Postgres row-level security as defence in depth, email verification, optional 2FA, and a shared rate-limit store before running several instances.
+7. **Features recorded as future work** (FEATURE_IMPLEMENTATION.md ⏳): edit-approval workflow, email and push delivery, receipt OCR, PDF/Excel export, a bank aggregator behind `FinancialDataProvider`, multi-currency, dark mode.
+8. **Accessibility follow-up:** on narrow screens the dashboard is reordered with CSS `order` (tips before goals), so visual order differs from DOM and focus order for those cards. Consider restructuring the DOM if an audit flags it.
 
 Housekeeping the user should know about:
 - During screenshotting, a stray folder was created at `C:\c\Users\dangh\AppData\Local\Temp\claude\…\scratchpad\shots` (2 PNGs, caused by a Git Bash path conversion). Removing it was blocked by a safety check, so the user can delete `C:\c` manually.
 - `npm audit` reports moderate advisories only in dev/build tooling: drizzle-kit's bundled esbuild, and glob/minimatch via workbox-build. These are not shipped to the runtime.
+
+---
+
+## Session 5 — 2026-11-28 (fixing the live-audit findings)
+Every bug and improvement from Session 4 is fixed in code, except the logo decision, which is a designer's call (`brand/README.md` forbids redrawing). A user-reported sign-in problem was also investigated (below).
+
+### Fixes
+| ID | Fix | Where | Test |
+|---|---|---|---|
+| S4-1 | `DEMO_TIMEZONE` (default `America/Los_Angeles`, set in `render.yaml`) seeds the demo household. When the configured zone differs from the existing demo's, the demo resets at the next check, so the fix applies on deploy. | `config.ts`, `db/seed.ts` (`seed(db, { timezone })`), `modules/demo/service.ts` | `demo.test` |
+| S4-2 | "Joined" is the instant's date in the household's zone (`todayInZone(tz, new Date(joinedAt))`). | `HouseholdPage.tsx` | audit (May 1, not Nov 29) |
+| S4-3 | `dropRepeatedCategoryTips()`: a "higher than usual" tip is dropped when the same category already has an over-budget or near-limit tip. | `insights/service.ts`, `dashboard/routes.ts` | `insights.test` |
+| S4-4, S4-13 | `public/robots.txt` and `public/favicon.ico` (a PNG-in-ICO built from the existing 32 px icon). The server answers any path ending in a file extension with a plain 404 instead of the app's HTML. The service worker's navigation fallback skips those paths too. | `app.ts`, `vite.config.ts` | `web.test` |
+| S4-5 | The seed back-dates `household_members.joined_at` to the opening date. | `seed.ts` | `demo.test` |
+| S4-6 | The demo card is hidden only for invitation links (`!from?.startsWith('/invite/')`). | `AuthPages.tsx` | e2e `public.spec` |
+| S4-7 | `TRUST_PROXY` now accepts a hop count or `cloudflare`: hop 0 (Render's load balancer) plus any Cloudflare edge range (Node's `net.BlockList`, no new dependency), which resolves to the real visitor. Forged entries sit to the left of the visitor's address and are never reached. The login limiter counts **failed** attempts only, and the public demo account is exempt in demo mode. `render.yaml` sets `TRUST_PROXY=cloudflare`. | `lib/proxy.ts`, `lib/rateLimit.ts`, `app.ts` | `proxy.test`, `ratelimit.test` (15 demo sign-ins in a row; wrong demo passwords don't lock it; real accounts still lock) |
+| S4-8 | `--good-600` is `#187a39` (4.76:1 on badges, was 4.46:1). | `tokens.css` | axe |
+| S4-9 | Links inside running text are underlined. | `base.css` | axe, e2e |
+| S4-10 | The household switcher is named by its visible text (plus a hidden "Switch household:" prefix). The avatar button is "MO, account menu". | `AppShell.tsx` | axe |
+| S4-11 | The sign-in pages have a `<main>`, and the demo notice is a labelled region. | `AuthPages.tsx`, `AppShell.tsx` | axe, e2e |
+| S4-12 | Card-header links, action-row links, `<summary>` and `.link-btn` are at least 24 px tall. | `components.css` | audit (no targets < 24 px) |
+| S4-14 | Opening the app without a connection shows *You're offline*. It explains that financial data is never stored on the device, counts the entries waiting to sync, and reloads itself on `online`. The user guide was reworded. | `components/OfflineStart.tsx`, `App.tsx`, `USER_GUIDE.md` | e2e `public.spec` |
+| S4-15 | The card payment on the 20th pays the statement balance (owed through the day before), so the card carries a realistic balance. An extra PRNG draw keeps every other seeded amount unchanged. "Fortnite crew pack" became "Game add-on pack" from "PixelForge Games". The near-limit title is "Groceries is close to its limit". | `seed.ts`, `insights/service.ts` | `demo.test` |
+
+### Improvements
+- **Link previews:** Open Graph and Twitter tags in `index.html`, plus `public/og-image.png` (1200×630). The image is rendered from the existing mark (not redrawn) and the app's own fonts. The API fills the public origin into the tags when it serves the page (`__SYNERPULSE_ORIGIN__`); the dev server uses `http://localhost:5173`. The image is not precached by the service worker.
+- **Monitoring:** `.github/workflows/uptime.yml` checks `/api/health` and the home page every 10 minutes. A failure emails the repo owner, and the pings keep the free instance awake, so cold starts are rare. Browser errors are reported to `POST /api/client-errors` (message, short stack and path only; production builds only; at most 5 per page). A new `ErrorBoundary` shows a reload option instead of a blank page.
+- **Unread badge:** the dashboard now awaits its (throttled) alert sweep before responding, and the web app refetches the badge after each dashboard load.
+- **Headers:** `X-Frame-Options: DENY`.
+- **Income KPI:** a $0 week shows "$X the week before" in a neutral colour instead of a red "−100 %".
+- **Password reset without email:** `GET /api/meta` → `{ emailDelivery }`. When production has no SMTP, *Forgot password?* says so instead of pretending to send a link.
+- **README:** links the live demo.
+
+### User report: "I registered, but next time sign-in said I have no account"
+**Investigation (live site):**
+- I registered a labelled throwaway account at 02:11 UTC and signed in at once (200).
+- I left the site idle for 21 minutes until Render put it to sleep. The next request took **27 s**, a real cold start.
+- The account still signed in (200), and the demo's seed time was unchanged. So today's live site keeps accounts across sleep and restart. The probe account was then deleted.
+- The code path is also sound. Email is trimmed and lowercased on both register and sign-in, and the password is compared exactly; a new `auth.test` case covers signing back in from another device with different email casing.
+- The sign-in error is deliberately the same for "no such account" and "wrong password" (so nobody can probe which emails exist). That explains the wording, but not a lost account.
+
+**Most likely cause: the database was replaced on 2026-11-20.** Commit `8221c2e` (*Rename product to SynerPulse*) renamed the Blueprint's service (`familypulse` → `synerpulse`) and database (`familypulse-db` → `synerpulse-db`). Render matches Blueprint resources by name, so a renamed database is a **new, empty** database. DEPLOYMENT.md already noted "database created around 2026-11-20". Any account registered before then is in the old `familypulse-db`, if it still exists in the Render dashboard; the old `familypulse.onrender.com` now returns Render's 404. Earlier still, while the service ran without `DATABASE_URL` (the OOM episode in session 3), accounts lived on the instance's disk and vanished on every restart. **Locally**, `npm run dev` and `npm run demo` use separate databases, and `npm run demo:reset` erases accounts registered in demo mode.
+
+**Fixes and safeguards:**
+- **Production refuses to start on the embedded database** unless `ALLOW_EMBEDDED_DB=true` (CI's throwaway Docker smoke test sets it). On Render a failed start keeps the previous deploy live, which beats silently losing accounts.
+- **`/api/health` reports `database: "postgres" | "embedded"`**, and the uptime workflow fails, which emails the owner, if the live site isn't on PostgreSQL.
+- `render.yaml` carries a warning never to rename the service or database after launch.
+- `npm run demo` and `npm run dev` print which database new accounts go into.
+- **The same loss will happen again when the free database expires (~2026-12-20)** unless it is upgraded or moved (item 2 in *Next session*).
+
+### Not done (needs the owner)
+- **Logo wordmark** reads "PULSE". This is a designer decision.
+- **SMTP provider** and **database plan:** both need accounts. See *Next session*.
+- **Future-dated entries in "current" balances:** a product decision, still open.
+
+### Verification
+| Suite | Result |
+|---|---|
+| `packages/shared` | 41 passed |
+| `apps/api` (PGlite) | 124 passed (was 80 at session 2; new: `proxy`, `web`, `insights`, plus additions to `auth`, `demo` and `ratelimit`) |
+| `apps/api` (`test:pg`, node-postgres) | 124 passed |
+| `apps/web` unit | 8 passed |
+| Playwright (desktop, iPhone 13, Pixel 7, iPad Mini) | 14 passed (new `public.spec`: homepage demo button, landmarks and links, offline start) |
+| ESLint, `tsc`, web and API builds | clean / success |
+| Local production build in demo mode, re-running the Session 4 audit script | axe: **0 violations** on the sign-in page and all 8 app pages, desktop and iPhone (was 2–3 per page). Demo button visible on `/` and after a reload. Demo zone `America/Los_Angeles`, Rent "In 3 days", members joined May 1. 12 demo sign-ins in a row → all 200. Three forged visitors behind one Cloudflare edge → three different rate-limit keys. `robots.txt` and `favicon.ico` 200, `sitemap.xml` 404, `X-Frame-Options: DENY`. |
+
+**Environment note:** `node_modules/@synerpulse/*` still linked to the project's old folder name (`FamilyPulse_v2.0`), so nothing resolved (`Cannot find module '@synerpulse/shared'`). `npm ci` re-linked them. Repeat it after renaming or moving the folder.
+
+---
+
+## Session 4 — 2026-11-28 (live-site audit)
+Audited https://synerpulse.onrender.com with headless Chromium (Playwright from this repo). The run covered desktop at 1366×900 and an iPhone 13 emulation, plus API probes with curl. Every app page was checked through the one-click demo sign-in: dashboard, ledger, budget, planner, household, activity, notifications and settings. Nothing was written to the live database apart from demo sign-in sessions. Registration, password reset, invitations, CSV import and edits were **not** exercised, so no real accounts were created and the shared demo was left as it was.
+
+### What works
+- **Health and speed.** `/api/health` returns `{"ok":true}` in ~0.25 s when warm. Pages settle in 1.5–2 s, and demo sign-in takes 0.2–0.4 s.
+- **Errors.** No console errors or page errors on any page, on either device. The only aborted requests were superseded fetches during navigation.
+- **Layout and labelling.** No horizontal overflow on any page, on desktop or mobile. Every control has a label, and every image has alt text. The skip link is the first Tab stop.
+- **Add-entry dialog.** Focus moves into the dialog, empty submits show inline validation, and Escape closes it. Search filters the ledger.
+- **Security headers.** CSP, HSTS, `nosniff`, COOP/CORP and `referrer-policy` are set. The CSRF guard rejects POSTs without `X-Requested-With`.
+- **Caching and compression.** Hashed assets are served with Brotli and `immutable` caching. The main bundle is 31 kB compressed.
+- **Demo protection.** Settings shows the locked-demo notice. The demo was last reset at 2026-11-29T01:46Z, and the 24 h reset-by-age works.
+
+### Bugs
+| ID | Severity | Finding | Cause and fix |
+|---|---|---|---|
+| S4-1 | Medium | **The live demo household is in UTC** (`GET /api/auth/me` → `"timezone":"UTC"`). After ~4 pm Pacific, the demo's "today" is already tomorrow. The net-worth chart ends on Nov 29 while it is Nov 28 in LA; Rent on Dec 1 shows "In 2 days" instead of 3; and "3 % of the month left" is a day ahead. The add-entry form defaults to the *browser's* date (Nov 28), so the household and the form disagree. | `SAMPLE_TIMEZONE` in `apps/api/src/db/seed.ts` takes the server's zone, which is UTC in the Docker image. Read a `DEMO_TIMEZONE` env var (default `America/Los_Angeles`), set it in `render.yaml`, and let the next reset pick it up. |
+| S4-2 | Low | **The members list shows "Joined Nov 29"** in the evening, Pacific time. | `HouseholdPage.tsx:130` uses `m.joinedAt.slice(0, 10)`, which is the UTC calendar date of a timestamp. Format the instant in the household's zone instead. It is the only `…At.slice(0, 10)` in the web app. |
+| S4-3 | Low | **Smart tips repeat the same category.** "Entertainment is over budget" and "Entertainment spending is higher than usual" both appear, so tips take up more space than they need. | Suppress the "higher than usual" tip for any category that already has an over-budget or near-limit tip. |
+| S4-4 | Low | **`/robots.txt`, `/sitemap.xml` and unknown paths return the SPA's HTML with status 200** (soft 404). Crawlers treat the HTML as an invalid robots file. | Add `apps/web/public/robots.txt`. Optionally, have the server return 404 for unknown non-route paths that contain a dot. |
+| S4-5 | Cosmetic | **Demo members always appear to have joined on the reset day.** The seed back-dates activity and comments, but not `household_members.joined_at`. | Back-date `joined_at` to the seed's opening date. |
+
+### Operational risks (live deployment)
+- **Free database expiry, about 2026-12-20.** See *Next session*, item 1. This is the most urgent item.
+- **Password reset doesn't work for real users.** `EMAIL_TRANSPORT=console` sends reset emails only to the Render log. Configure SMTP (for example Resend or Postmark), or hide "Forgot password?" until it is set up.
+- **Cold starts.** The free web service sleeps after ~15 minutes idle, so the next visitor waits roughly 30–60 s on a blank page. Options: an external uptime ping on `/api/health` (750 free instance-hours a month cover one service running all the time), a paid instance, or a lightweight "waking up" page.
+- **Receipts don't persist.** The free plan has no persistent disk, so uploaded receipts are lost on every redeploy or restart (already noted in DEPLOYMENT.md).
+- **The demo is shared and writable.** Any visitor can add entries that other visitors see until the next reset. This is intended, but a reset interval shorter than 24 h, or a per-visitor sandbox household, would keep the demo tidier.
+
+### Improvements
+- **Branding.** The logo wordmark reads "PULSE" (the fused F·P of the original FamilyPulse art), while the product is now **SynerPulse** everywhere else. This needs a designer's decision, because `brand/README.md` forbids redrawing the logo.
+- **Link previews.** `index.html` has no Open Graph or Twitter meta tags (`og:title`, `og:description`, `og:image`), so shared links show no preview card.
+- **README.** It doesn't link the live site yet. Add "Live demo: https://synerpulse.onrender.com".
+- **Monitoring.** Add an uptime check and error tracking (for example Sentry, or log alerts), as listed on the DEPLOYMENT checklist.
+- **Unread badge.** The bell badge showed 1 right after demo sign-in while the API reported 5 unread notifications. Alerts are generated while the dashboard loads, so the count lags until the next refetch. Invalidate the notifications query after the dashboard loads. (Low confidence; seen once. **Not reproduced in the follow-up pass:** badge 5, API 5.)
+- **Headers.** `X-Frame-Options: SAMEORIGIN` (Helmet's default) is weaker than the CSP's `frame-ancestors 'none'`. This is harmless, but set it to `DENY` for consistency.
+
+### Follow-up pass (same evening, ~6 pm Pacific / 02:00 UTC)
+This pass re-checked the findings above, then went into areas the first pass didn't reach:
+- **Entry points:** how visitors arrive (the homepage, deep links and reloads), with demo sign-in through both the button and the form.
+- **Rate limiting:** the live rate-limit headers, plus a forged `X-Forwarded-For` header.
+- **Accessibility:** an axe-core 4.14 scan (WCAG 2.0/2.1/2.2 A and AA, plus best practice) of the sign-in page and all 8 app pages, on desktop and iPhone 13. Mobile tap targets were measured.
+- **Offline and edge cases:** an offline reload, unknown routes, and API error handling.
+- **Demo data:** read through the API.
+
+Two demo sign-ins were used. Nothing else was written to the live site, and the scripts stayed outside the repo.
+
+**Re-verified (still present):**
+- **S4-1:** `timezone: "UTC"`. At 18:02 PST on Nov 28, Rent on Dec 1 read "In 2 days" and the chart ended on Nov 29.
+- **S4-2:** all four members show "Joined Nov 29, 2026".
+- **S4-3:** "Entertainment is over budget" and "Entertainment spending is higher than usual" both still appear.
+- **S4-4:** robots, sitemap and unknown paths still return the SPA's HTML with status 200.
+
+**Also works:**
+- **Navigation.** Deep links come back after a form sign-in (`/budget` → sign in → `/budget`). An unknown route while signed in goes to the dashboard. Every route sets its own `<title>` (for example "Budget · SynerPulse").
+- **Keyboard.** Tab order starts with the skip link, then the logo, then the nav, all with a visible 2 px outline.
+- **API errors.** Malformed JSON returns a clean 400. Unknown `/api/*` paths return a JSON 404. A CORS preflight from a foreign origin gets no `Access-Control-Allow-*` headers.
+- **Session cookie and IPs.** The session cookie is `__Host-`, `HttpOnly`, `Secure` and `SameSite=Lax`. A forged `X-Forwarded-For` is **not** honoured.
+- **Warm load.** TTFB is ~0.1–0.15 s, DOMContentLoaded ~0.4 s, and the first load transfers ~250 kB.
+
+#### New bugs
+| ID | Severity | Finding | Cause and fix |
+|---|---|---|---|
+| S4-6 | **High** | **The demo button is hidden on the homepage.** Opening `https://synerpulse.onrender.com/` (or any shared app link) redirects to `/login` without "Explore the demo household". It appears only when `/login` is opened directly. Reloading the page doesn't help: the browser keeps the redirect's history state on a same-URL reload. Most visitors (README links, word of mouth) therefore never see the demo. | `App.tsx:59` redirects every signed-out path with `state.from`, including `/`, and `AuthPages.tsx:162` renders `{!from && <DemoCard />}`. That condition was meant to hide the demo only for invitation links. Change it to `!from?.startsWith('/invite/')` (or skip `from` when the path is `/`). Add an E2E test: visit `/`, expect the demo button. |
+| S4-7 | **High** | **Rate limits are keyed on Render's proxy IPs, not on visitors.** Over 8 consecutive requests from one client, the `RateLimit-Policy` partition key (`pk`, a hash of the limiter key) rotated between **3 values**. So `req.ip` is the address of an intermediate proxy (Cloudflare or Render), and all visitors share a few buckets. Consequences: **(a)** the login limit (10 per 15 min, keyed by IP + email) counts *successful* sign-ins too (`r=9` after one success), so roughly 30 demo sign-ins per 15 min *site-wide* make the demo button answer "Too many sign-in attempts"; **(b)** anyone can lock a real user out of sign-in for everyone, not just from their own network, with ~30 wrong passwords; **(c)** the 300/min API limit is shared by everyone behind the same proxy. On the positive side, a forged `X-Forwarded-For` didn't change the key, so the limits can't be bypassed. | `app.ts:30` sets `trust proxy` to `1`, but Render routes traffic through more than one proxy hop. First, log `req.ips` and `X-Forwarded-For` once in production to count the hops. Then make `TRUST_PROXY` accept a hop count (for example `2`), or key on a client-IP header that Render's edge overwrites (only once confirmed it can't be forged). Also give the login limiter `skipSuccessfulRequests: true`, and exempt the public demo email from it (its password is published, so brute-force protection is pointless). Note: DEPLOYMENT.md previously claimed client IPs were correct. |
+| S4-13 | Low | **`/favicon.ico` returns the SPA's HTML** (200, `text/html`), like S4-4. Browsers, bookmark managers and crawlers request it whatever the `<link rel="icon">` tags say. | Add `apps/web/public/favicon.ico` (from the existing 32 px icon) alongside the `robots.txt` fix. |
+| S4-14 | Low | **An installed app opened offline shows only "Couldn't load this / You appear to be offline".** The offline outbox works only if the app was already open when the connection dropped. USER_GUIDE.md says "Offline? You can still add entries", which overpromises. | The shell loads from the service worker, but `/api/auth/session` fails, so `App.tsx` renders `ErrorState`. Either keep a minimal non-financial identity (user and household IDs, names) to allow the add-entry form offline, or reword the guide to "if the app is already open". |
+| S4-15 | Cosmetic | **Demo data realism.** The Family Visa card carries a *credit* balance (+$165.99, "0 % of limit used"), so it counts as an asset. The seed also uses a real trademark ("Fortnite crew pack") although it is described as entirely fictional. Tip titles are inconsistently capitalised ("…limit in groceries" vs "Entertainment is over budget"). | In `seed.ts:247`, base the monthly card payment on the statement balance instead of a random $900–1,400. Rename the purchase at `seed.ts:245` to something fictional. Drop `.toLowerCase()` at `insights/service.ts:46`. |
+
+#### Accessibility (axe-core; each is WCAG AA unless noted)
+| ID | Severity | Finding | Fix |
+|---|---|---|---|
+| S4-8 | Medium | **`.badge-good` contrast is 4.46:1** (needs 4.5:1): `#1a7f3c` on `#e3f5e8` at 12 px. Seen on Budget (7 badges) and Settings ("This device", "Available"). | In `tokens.css:36`, darken `--good-600` slightly: `#187a39` gives 4.76:1 on the badge and 5.41:1 on white. Check the charts that use the token. |
+| S4-9 | Medium | **Inline links are distinguishable by colour only** (`link-in-text-block`): `#3048fd` vs the muted text `#56685d` is 1.01:1 in luminance, with no underline. Seen on "Create an account" (sign-in page) and "Settings" (notifications page). | In `base.css:51`, underline links inside running text (for example `p a, .small a { text-decoration: underline }`). Nav and button-style links can stay as they are. |
+| S4-10 | Low | **Accessible name doesn't contain the visible text** (`label-content-name-mismatch`, WCAG 2.5.3). The household switch (`AppShell.tsx:123`, `aria-label="Household: …"`) shows "Owner · 4 members" too, and the avatar button is labelled "Account menu" while showing "MO". Speech-input users who say what they see won't hit them. | Drop the `aria-label` on the switch and let its content name it, or start the label with the visible text. For the avatar, use `aria-label="Account menu, Mary Okafor"` and hide the initials with `aria-hidden`. |
+| S4-11 | Low | **Landmarks** (best practice): the sign-in and register pages have no `<main>` (`AuthLayout`), and the demo `.sample-bar` sits outside every landmark. | Wrap the form column of `AuthLayout` in `<main>`, and move the sample bar into the `<header>`, or give it `role="region"` with a label. |
+| S4-12 | Low | **Small tap targets on mobile** (WCAG 2.2 *Target size, minimum*, 2.5.8). On the iPhone 13 dashboard, "Details", "Open planner", "All goals", "Manage", "All bills" and each tip's "Review" are 20 px tall, and "Review" sits right beside "How we worked this out". | Give `.link-btn` and card-header links `min-height: 24px` (44 px is better on touch) and add spacing between the two tip actions. |
+
+#### More improvements
+- **Income KPI tone.** "Income · last 7 days: $0, ↘ 100 % vs. prior week" shows in red every other week for a household paid biweekly. Compare against the same span last month, or show "No income this week" in a neutral colour.
+- **Test the public entry points.** Add E2E tests for "`/` shows the demo button" and "demo sign-in succeeds 15 times in a row", so S4-6 and S4-7 can't come back.
+- **Measure cold starts.** This pass ran warm. Time a cold start (`curl` after more than 15 min idle) and record it before choosing between an uptime ping, a paid instance and a "waking up" page.
 
 ---
 

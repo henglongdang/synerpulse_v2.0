@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import path from 'node:path';
 import { z } from 'zod';
+import { isValidTimeZone } from '@synerpulse/shared';
+import { parseTrustProxy } from './lib/proxy';
 
 const bool = z
   .enum(['true', 'false', '1', '0'])
@@ -14,6 +16,8 @@ const envSchema = z.object({
   DATABASE_URL: z.string().optional(),
   /** Directory for the embedded PGlite database, or "memory://" for an ephemeral one. */
   PGLITE_DIR: z.string().default('./data/pglite'),
+  /** Production refuses to start on the embedded database unless this is true (accounts would vanish on hosts with ephemeral disks). */
+  ALLOW_EMBEDDED_DB: bool,
   /** Max PostgreSQL connections per process (keep small on low-memory hosts). */
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
   /** Public origin of the web app (CSRF origin check, links in emails). Defaults to the URL Render assigns (RENDER_EXTERNAL_URL), then to the local dev server. */
@@ -21,7 +25,8 @@ const envSchema = z.object({
   RENDER_EXTERNAL_URL: z.string().url().optional(),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   COOKIE_SECURE: bool,
-  TRUST_PROXY: bool,
+  /** true (1 hop), false, a hop count, or "cloudflare" (1 hop + Cloudflare edges; use on Render). See lib/proxy.ts. */
+  TRUST_PROXY: z.string().optional(),
   UPLOAD_DIR: z.string().default('./uploads'),
   MAX_UPLOAD_MB: z.coerce.number().min(1).max(20).default(5),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -36,6 +41,8 @@ const envSchema = z.object({
   /** Public demo: load the fictional sample household at startup, lock its accounts, reset it on a schedule. */
   DEMO_MODE: bool,
   DEMO_RESET_HOURS: z.coerce.number().min(0).max(720).default(24),
+  /** Time zone of the demo household (servers usually run in UTC). A change resets the demo at the next check. */
+  DEMO_TIMEZONE: z.string().refine(isValidTimeZone, { message: 'Unknown time zone' }).default('America/Los_Angeles'),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
@@ -58,11 +65,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     port: e.PORT,
     databaseUrl: e.DATABASE_URL,
     pgliteDir: e.PGLITE_DIR,
+    allowEmbeddedDb: e.ALLOW_EMBEDDED_DB ?? false,
     dbPoolMax: e.DB_POOL_MAX,
     appOrigin: (e.APP_ORIGIN ?? e.RENDER_EXTERNAL_URL ?? 'http://localhost:5173').replace(/\/$/, ''),
     sessionTtlMs: e.SESSION_TTL_DAYS * 86_400_000,
     cookieSecure: e.COOKIE_SECURE ?? isProd,
-    trustProxy: e.TRUST_PROXY ?? false,
+    trustProxy: parseTrustProxy(e.TRUST_PROXY),
     uploadDir: path.resolve(e.UPLOAD_DIR),
     maxUploadBytes: Math.round(e.MAX_UPLOAD_MB * 1024 * 1024),
     logLevel: e.NODE_ENV === 'test' ? 'silent' : e.LOG_LEVEL,
@@ -74,5 +82,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     alertSweepMinutes: e.NODE_ENV === 'test' ? 0 : e.ALERT_SWEEP_MINUTES,
     demoMode: e.DEMO_MODE ?? false,
     demoResetHours: e.DEMO_RESET_HOURS,
+    demoTimezone: e.DEMO_TIMEZONE,
   };
 }

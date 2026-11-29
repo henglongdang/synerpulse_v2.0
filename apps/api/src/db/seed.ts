@@ -3,10 +3,13 @@
  * Names echo the personas in the prototype's user-flow diagram (Mary, Power, Luna, Liam).
  * All amounts are generated from a seeded PRNG relative to today's date; no real data is used.
  */
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, lte, sql } from 'drizzle-orm';
 import { addDays, addMonths, DEMO_EMAIL_DOMAIN, DEMO_PASSWORD, monthKey, startOfMonth, todayInZone, type ISODate } from '@synerpulse/shared';
 
-/** The sample household lives in the machine's local time zone, so "today" matches the developer's clock. */
+/**
+ * Default zone of the sample household: the machine's local zone, so "today" matches a developer's
+ * clock. Servers usually run in UTC, so the public demo passes `DEMO_TIMEZONE` instead (S4-1).
+ */
 export const SAMPLE_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 import type { DB, Tx } from './client';
 import {
@@ -24,6 +27,7 @@ import {
   rules,
   scenarios,
   transactionComments,
+  transactions,
   users,
 } from './schema';
 import { hashPassword, newId } from '../lib/crypto';
@@ -56,7 +60,18 @@ export async function sampleExists(db: DB): Promise<boolean> {
   return rows.length > 0;
 }
 
-export async function seed(db: DB, today: ISODate = todayInZone(SAMPLE_TIMEZONE)): Promise<{ householdId: string }> {
+const CARD_OPENING_CENTS = -1_184_37;
+
+export interface SeedOptions {
+  /** IANA zone of the sample household (default: the machine's zone). */
+  timezone?: string;
+  /** The household's "today" (default: today in `timezone`). */
+  today?: ISODate;
+}
+
+export async function seed(db: DB, opts: SeedOptions = {}): Promise<{ householdId: string }> {
+  const timezone = opts.timezone ?? SAMPLE_TIMEZONE;
+  const today = opts.today ?? todayInZone(timezone);
   const rand = prng(20250622);
   const between = (min: number, max: number) => Math.round(min + rand() * (max - min));
   const pick = <T>(arr: readonly T[]) => arr[Math.floor(rand() * arr.length)];
@@ -70,7 +85,7 @@ export async function seed(db: DB, today: ISODate = todayInZone(SAMPLE_TIMEZONE)
   }
 
   return db.transaction(async (tx: Tx) => {
-    const householdId = await createHousehold(tx, { name: 'Okafor-Lin Household', currency: 'USD', timezone: SAMPLE_TIMEZONE, ownerId: u.mary.id, isSample: true });
+    const householdId = await createHousehold(tx, { name: 'Okafor-Lin Household', currency: 'USD', timezone, ownerId: u.mary.id, isSample: true });
     await tx.update(households).set({ onboardedAt: new Date() }).where(eq(households.id, householdId));
     for (const s of SAMPLE_USERS.filter((x) => x.role !== 'owner')) {
       await tx.insert(householdMembers).values({ householdId, userId: u[s.key].id, role: s.role });
@@ -93,7 +108,7 @@ export async function seed(db: DB, today: ISODate = todayInZone(SAMPLE_TIMEZONE)
       id: householdId,
       name: 'Okafor-Lin Household',
       currency: 'USD',
-      timezone: SAMPLE_TIMEZONE,
+      timezone,
       isSample: true,
       role,
       categoryScope: [],
@@ -109,7 +124,7 @@ export async function seed(db: DB, today: ISODate = todayInZone(SAMPLE_TIMEZONE)
     };
     const checking = await acct('Joint Checking', 'checking', 6_420_00, { institution: 'Harbor Credit Union', last4: '4417' });
     const savings = await acct('Joint Savings', 'savings', 18_250_00, { institution: 'Harbor Credit Union', last4: '9032' });
-    const card = await acct('Family Visa', 'credit_card', -1_184_37, { institution: 'Northwind Card', last4: '5413', creditLimitCents: 15_000_00 });
+    const card = await acct('Family Visa', 'credit_card', CARD_OPENING_CENTS, { institution: 'Northwind Card', last4: '5413', creditLimitCents: 15_000_00 });
     const carLoan = await acct('Car loan', 'loan', -14_600_00, { institution: 'Harbor Credit Union' });
     const brokerage = await acct('Index fund brokerage', 'investment', 31_900_00, { institution: 'Sample Brokerage' });
     const fun = await acct('Power – personal', 'checking', 1_240_00, { ownerUserId: u.power.id, visibility: 'private', institution: 'Online Bank' });
@@ -224,6 +239,13 @@ export async function seed(db: DB, today: ISODate = todayInZone(SAMPLE_TIMEZONE)
     // ---------------- six months of everyday life ----------------
     const add = (user: AuthUser, h: HouseholdCtx, input: Parameters<typeof createTransaction>[3]) =>
       createTransaction(tx, h, user, input, { skipActivity: true });
+    const cardOwedOn = async (date: ISODate): Promise<number> => {
+      const [row] = await tx
+        .select({ sum: sql<number>`coalesce(sum(${transactions.amountCents}), 0)::bigint` })
+        .from(transactions)
+        .where(and(eq(transactions.accountId, card), isNull(transactions.deletedAt), lte(transactions.date, date)));
+      return -(CARD_OPENING_CENTS + Number(row?.sum ?? 0));
+    };
     const groceryStores = ['Green Basket Market', 'Corner Co-op', 'FreshMart'];
     const restaurants = ['Saffron Kitchen', 'Noodle Bar 88', 'Harbor Pizza', 'Taqueria Sol', 'Blue Door Café'];
     for (let d = addDays(opening, 1); d <= today; d = addDays(d, 1)) {
@@ -242,9 +264,16 @@ export async function seed(db: DB, today: ISODate = todayInZone(SAMPLE_TIMEZONE)
       if (rand() < 0.05) await add(u.mary, H, { accountId: card, type: 'expense', amountCents: between(30_00, 140_00), date: d, description: pick(['Movie night', 'Museum tickets', 'Concert', 'Bowling']), categoryId: cat('Entertainment'), tags: [] });
       if (rand() < 0.035) await add(u.mary, H, { accountId: card, type: 'expense', amountCents: between(25_00, 120_00), date: d, description: pick(['Kids shoes', 'Winter jacket', 'School clothes']), categoryId: cat('Clothing'), tags: [] });
       if (day === 9) await add(u.mary, H, { accountId: card, type: 'expense', amountCents: 15_49, date: d, description: 'StreamFlix', merchant: 'StreamFlix', categoryId: cat('Subscriptions'), tags: [] });
-      if (day === 14) await add(u.luna, ctx(u.luna, 'owner'), { accountId: card, type: 'expense', amountCents: 9_99, date: d, description: 'Fortnite crew pack', merchant: 'Fortnite', categoryId: cat('Entertainment'), tags: [] });
+      if (day === 14) await add(u.luna, ctx(u.luna, 'owner'), { accountId: card, type: 'expense', amountCents: 9_99, date: d, description: 'Game add-on pack', merchant: 'PixelForge Games', categoryId: cat('Entertainment'), tags: [] });
       if (day === 16) await add(u.mary, H, { accountId: card, type: 'expense', amountCents: 11_99, date: d, description: 'Music subscription', merchant: 'TuneBox', categoryId: cat('Subscriptions'), tags: [] });
-      if (day === 20) await createTransfer(tx, H, u.mary, { fromAccountId: checking, toAccountId: card, amountCents: between(900_00, 1_400_00), date: d, description: 'Card payment' });
+      if (day === 20) {
+        // Pay the statement: everything owed up to yesterday, so the card carries a realistic balance
+        // instead of drifting into credit (S4-15). The draw keeps the PRNG sequence, and so every other
+        // seeded amount, unchanged.
+        void between(900_00, 1_400_00);
+        const owed = await cardOwedOn(addDays(d, -1));
+        if (owed > 0) await createTransfer(tx, H, u.mary, { fromAccountId: checking, toAccountId: card, amountCents: owed, date: d, description: 'Card payment' });
+      }
       if (day === 21) await createTransfer(tx, H, u.mary, { fromAccountId: checking, toAccountId: carLoan, amountCents: 380_00, date: d, description: 'Car loan payment' });
       if (day === 26) await createTransfer(tx, H, u.mary, { fromAccountId: checking, toAccountId: savings, amountCents: 400_00, date: d, description: 'Monthly savings' });
       // Freelance invoices: 1–3 per month at irregular amounts (the paper's volatile-income persona).
@@ -296,6 +325,8 @@ export async function seed(db: DB, today: ISODate = todayInZone(SAMPLE_TIMEZONE)
     // Realistic history: stamp each seeded activity event (and the comment thread) with the date of
     // the entry it describes, and the household's setup events with the opening date.
     await tx.execute(sql`update activity_events set created_at = ${`${opening}T09:00:00Z`}::timestamptz where household_id = ${householdId}`);
+    // Members joined when the household was set up, not on the day the demo was last reset (S4-5).
+    await tx.execute(sql`update household_members set joined_at = ${`${opening}T09:00:00Z`}::timestamptz where household_id = ${householdId}`);
     await tx.execute(sql`
       update activity_events ae set created_at = least(now(), (t.date::timestamp + interval '19 hours') at time zone 'UTC')
       from transactions t where ae.entity_id = t.id and ae.household_id = ${householdId}`);

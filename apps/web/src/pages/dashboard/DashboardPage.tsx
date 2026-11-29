@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import type { DashboardDTO, Scope, SmartTipDTO, UpcomingBillDTO } from '@synerpulse/shared/client';
 import { api, qs } from '../../lib/api';
-import { useHousehold } from '../../lib/session';
+import { meKey, useHousehold } from '../../lib/session';
 import { useInvalidate } from '../../lib/queries';
 import { useToast } from '../../lib/toast';
 import { money, pct, relativeTime, shortDate } from '../../lib/format';
@@ -43,8 +43,13 @@ export function ScopeToggle() {
   );
 }
 
-function Delta({ now, prev, upIsGood }: { now: number; prev: number; upIsGood: boolean }) {
+/**
+ * Week-over-week change. `zeroLabel` is for lumpy flows such as income: a household paid every two
+ * weeks has a $0 week every other week, which is expected, not a red "−100 %".
+ */
+function Delta({ now, prev, upIsGood, zeroLabel }: { now: number; prev: number; upIsGood: boolean; zeroLabel?: string }) {
   if (prev === 0 && now === 0) return <span className="delta flat">No activity</span>;
+  if (now === 0 && zeroLabel) return <span className="delta flat">{zeroLabel}</span>;
   if (prev === 0) return <span className="delta flat">none the week before</span>;
   const changeBp = Math.round(((now - prev) / Math.abs(prev)) * 10_000);
   const up = changeBp > 0;
@@ -171,6 +176,12 @@ export function DashboardPage() {
     queryFn: () => api.get<DashboardDTO>(`${base}/dashboard${qs({ scope, range })}`),
     placeholderData: (prev) => prev,
   });
+  // Loading the dashboard can raise new alerts on the server; refresh the bell badge afterwards.
+  const qc = useQueryClient();
+  const loadedAt = q.dataUpdatedAt;
+  useEffect(() => {
+    if (loadedAt) void qc.invalidateQueries({ queryKey: meKey });
+  }, [loadedAt, qc]);
   const firstName = me.user.name.split(' ')[0];
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -295,7 +306,7 @@ function DashboardBody({
             <div className="stat">
               <span className="stat-label">Income · last 7 days</span>
               <span className="stat-value">{money(d.totals.income.last7, currency, { noCents: true })}</span>
-              <Delta now={d.totals.income.last7} prev={d.totals.income.prev7} upIsGood />
+              <Delta now={d.totals.income.last7} prev={d.totals.income.prev7} upIsGood zeroLabel={`${money(d.totals.income.prev7, currency)} the week before`} />
             </div>
             <div className="stat">
               <span className="stat-label">Spending · last 7 days</span>

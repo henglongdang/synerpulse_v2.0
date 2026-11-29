@@ -7,6 +7,12 @@ const API = process.env.API_URL ?? 'http://localhost:4000';
 export default defineConfig({
   plugins: [
     react(),
+    // In production the API fills in the public origin (apps/api/src/app.ts); the dev server uses its own.
+    {
+      name: 'synerpulse-origin-placeholder',
+      apply: 'serve',
+      transformIndexHtml: (html) => html.replaceAll('__SYNERPULSE_ORIGIN__', 'http://localhost:5173'),
+    },
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
@@ -32,8 +38,10 @@ export default defineConfig({
         // Only the static app shell is cached. API responses (financial data) are never cached
         // by the service worker; they are always fetched from the network.
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['og-image.png'], // only link-preview crawlers need it
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//],
+        // Files (robots.txt, favicon.ico, …) are never answered with the app shell.
+        navigateFallbackDenylist: [/^\/api\//, /\.[a-z0-9]+$/i],
         runtimeCaching: [],
         cleanupOutdatedCaches: true,
       },

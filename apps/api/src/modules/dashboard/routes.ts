@@ -20,7 +20,7 @@ import { currentHousehold, householdToday, currentUser } from '../../lib/http';
 import { accountVisibility, listAccounts } from '../accounts/service';
 import { budgetMonth, listGoals, listRecurring, netWorthHistory, periodTotals, upcomingBills } from '../finance/service';
 import { runForecast } from '../forecast/service';
-import { aboveUsualTips, budgetTips, forecastTips, goalTips, recurringChargeTips, uncategorizedTip } from '../insights/service';
+import { aboveUsualTips, budgetTips, dropRepeatedCategoryTips, forecastTips, goalTips, recurringChargeTips, uncategorizedTip } from '../insights/service';
 import { sweepHousehold } from '../alerts/service';
 
 export const dashboardRouter = Router({ mergeParams: true });
@@ -30,7 +30,7 @@ const SEVERITY_ORDER = { critical: 0, warning: 1, info: 2 } as const;
 /** Most severe first, but at most two tips of any one kind so a single issue cannot crowd out the rest. */
 function rankTips(tips: SmartTipDTO[], limit: number): SmartTipDTO[] {
   const perKind = new Map<string, number>();
-  return [...tips]
+  return dropRepeatedCategoryTips(tips)
     .sort((a, b) => SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity])
     .filter((t) => {
       const n = (perKind.get(t.kind) ?? 0) + 1;
@@ -59,7 +59,9 @@ dashboardRouter.get('/dashboard', async (req, res) => {
   const user = currentUser(req);
   const q = parse(z.object({ scope: z.enum(SCOPES).default('household'), range: z.enum(['1M', '6M', '1Y', 'ALL']).default('6M') }), req.query);
   const today = householdToday(h);
-  void sweepHousehold(h.id); // throttled background alert evaluation
+  // Throttled alert evaluation, run alongside the queries below and awaited before responding, so
+  // the web app's unread badge (refetched after each dashboard load) already includes new alerts.
+  const sweep = sweepHousehold(h.id);
 
   const [accts, firstAcct] = await Promise.all([
     listAccounts(db(), h.id, user.id, { scope: q.scope }),
@@ -178,6 +180,7 @@ dashboardRouter.get('/dashboard', async (req, res) => {
       txnCount7: cardSpend[0]?.count ?? 0,
     },
   };
+  await sweep;
   res.json(body);
 });
 
