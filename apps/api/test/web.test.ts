@@ -72,7 +72,9 @@ describe('serving the web app', () => {
 describe('public server facts and error reports', () => {
   it('health reports which database holds the accounts', async () => {
     const res = await request(app).get('/api/health');
-    expect(res.body).toEqual({ ok: true, database: 'embedded' }); // tests run without DATABASE_URL
+    expect(res.body).toMatchObject({ ok: true, database: 'embedded' }); // tests run without DATABASE_URL
+    expect(res.body.proxy).toEqual({ trust: 'none', hops: 1, resolvesVisitor: false });
+    expect(JSON.stringify(res.body)).not.toMatch(/\d+\.\d+\.\d+\.\d+|::1/); // never any addresses
   });
 
   it('reports whether reset emails can be delivered', async () => {

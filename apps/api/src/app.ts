@@ -8,7 +8,7 @@ import { logger } from './lib/logger';
 import { errorHandler, notFoundHandler } from './lib/errors';
 import { csrfGuard, loadHousehold, requireAuth } from './lib/http';
 import { apiLimiter } from './lib/rateLimit';
-import { expressTrustProxy } from './lib/proxy';
+import { expressTrustProxy, proxySummary } from './lib/proxy';
 import { loadSession } from './modules/auth/session';
 import { authRouter } from './modules/auth/routes';
 import { householdRouter, householdsRootRouter } from './modules/households/routes';
@@ -82,7 +82,10 @@ export function createApp() {
 
   // `database` lets monitoring catch a production server that lost its DATABASE_URL: the embedded
   // database lives on the instance disk, which many hosts wipe on every restart.
-  api.get('/health', (_req, res) => res.json({ ok: true, database: config.databaseUrl ? 'postgres' : 'embedded' }));
+  // `proxy` (no addresses) shows from outside whether rate limits see real visitors (S4-7).
+  api.get('/health', (req, res) =>
+    res.json({ ok: true, database: config.databaseUrl ? 'postgres' : 'embedded', proxy: proxySummary(config.trustProxy, req) }),
+  );
   api.get('/integrations', requireAuth, (_req, res) => res.json({ providers: providerStatuses() }));
   // Public demo availability (the demo credentials are intentionally public, and only these are exposed).
   api.get('/demo', (_req, res) =>

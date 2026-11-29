@@ -23,6 +23,8 @@ const envSchema = z.object({
   /** Public origin of the web app (CSRF origin check, links in emails). Defaults to the URL Render assigns (RENDER_EXTERNAL_URL), then to the local dev server. */
   APP_ORIGIN: z.string().url().optional(),
   RENDER_EXTERNAL_URL: z.string().url().optional(),
+  /** Set to "true" by Render on every service. */
+  RENDER: z.string().optional(),
   SESSION_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(30),
   COOKIE_SECURE: bool,
   /** true (1 hop), false, a hop count, or "cloudflare" (1 hop + Cloudflare edges; use on Render). See lib/proxy.ts. */
@@ -70,7 +72,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     appOrigin: (e.APP_ORIGIN ?? e.RENDER_EXTERNAL_URL ?? 'http://localhost:5173').replace(/\/$/, ''),
     sessionTtlMs: e.SESSION_TTL_DAYS * 86_400_000,
     cookieSecure: e.COOKIE_SECURE ?? isProd,
-    trustProxy: parseTrustProxy(e.TRUST_PROXY),
+    trustProxy: parseTrustProxy(e.TRUST_PROXY, e.RENDER === 'true'),
     uploadDir: path.resolve(e.UPLOAD_DIR),
     maxUploadBytes: Math.round(e.MAX_UPLOAD_MB * 1024 * 1024),
     logLevel: e.NODE_ENV === 'test' ? 'silent' : e.LOG_LEVEL,
