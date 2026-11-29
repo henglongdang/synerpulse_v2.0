@@ -22,6 +22,7 @@ import { activityRouter, notificationsRouter } from './modules/activity/routes';
 import { importsRouter } from './modules/imports/routes';
 import { privacyRouter } from './modules/privacy/routes';
 import { telemetryRouter } from './modules/telemetry/routes';
+import { splitsRouter } from './modules/splits/routes';
 import { providerStatuses } from './services/providers';
 import { DEMO_EMAIL_DOMAIN, DEMO_PASSWORD } from '@synerpulse/shared';
 
@@ -109,6 +110,7 @@ export function createApp() {
   hh.use('/imports', importsRouter);
   hh.use('/', planningRouter);
   hh.use('/', dashboardRouter);
+  hh.use('/', splitsRouter);
   hh.use('/', householdRouter);
   api.use('/households/:householdId', requireAuth, hh);
 

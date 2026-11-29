@@ -54,13 +54,18 @@ users ─< notifications (→ household?)
 | `scenarios` | Saved what-ifs | `horizon_months`, `granularity`, `income_mode`, `adjustments` jsonb |
 | `notifications` | In-app inbox | **partial unique `(user_id, dedupe_key)`** makes alert evaluation idempotent |
 | `activity_events` | Audit feed | `visible_to_user_id` (set for events about private accounts); index on (household, created_at) |
+| `transaction_splits` | Who shares an expense (session 6) | PK (transaction, user); `paid_by` (the same on every row of one split); `share_cents` CHECK > 0. Shares add up to the expense (enforced by the API, which removes the split when the amount or type changes). Cascades with the transaction and the users. |
+| `settlements` | Payments between members (session 6) | `from_user_id`, `to_user_id` (CHECK different), `amount_cents` CHECK > 0, `date`, `note`; index on (household, date) |
 
 ## Derived values (not stored)
 - **Account balance:** `opening_balance_cents + Σ amount_cents` over non-deleted transactions.
 - **Net worth at date D:** for accounts opened on or before D, opening balance plus transactions dated on or before D. Negative balances count as liabilities.
 - **Budget usage:** Σ spending per category within the month (shared accounts), compared with the plan in effect.
+- **Member balance (split & settle):** what others owe them for expenses they paid − what they owe for expenses others paid + settlements they paid − settlements they received. Only splits on non-deleted, shared-account expenses count. The balances always sum to zero.
+- **Weekly allowance:** Σ over the week's days of (that month's budget ÷ days in that month).
 
 ## Migrations and seed
 - `0000_init.sql`: the full schema above.
 - `0001_household_timezone.sql`: adds `households.timezone` (default `UTC`; additive and safe).
+- `0002_splits_and_settlements.sql`: adds `transaction_splits` and `settlements` (new tables only; additive and safe).
 - `npm run db:seed` loads **one fictional household** ("Okafor-Lin Household", `is_sample = true`) with six months of generated activity. It refuses to run against a production database unless `--allow-production` is passed. `npm run db:reset` wipes the development database (PGlite directory, or `drop schema` with `--yes` on Postgres; disabled in production).

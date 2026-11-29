@@ -3,6 +3,7 @@ import request from 'supertest';
 import { client, createTestEnv, registerUser, type Client, type TestEnv } from './helpers';
 import { ensureDemo, resetDemo } from '../src/modules/demo/service';
 import { SAMPLE_PASSWORD, SAMPLE_USERS } from '../src/db/seed';
+import { settlements, transactionSplits } from '../src/db/schema';
 
 let env: TestEnv;
 let mary: Client;
@@ -113,6 +114,16 @@ describe('public demo accounts', () => {
     expect(card.balanceCents).toBeLessThan(0); // owes money: not drifting into credit
     expect(-card.balanceCents).toBeLessThan(card.creditLimitCents!);
     expect((await c.get(`/api/households/${h}/transactions?q=Fortnite`)).body.total).toBe(0);
+  });
+
+  it('re-seeds a demo that predates split & settle, so a deploy shows the feature at once', async () => {
+    await resetDemo(env.database.db, 'America/Los_Angeles');
+    expect(await ensureDemo(env.database.db, 24, new Date(), 'America/Los_Angeles')).toBe('fresh');
+    // Simulate an older demo: no splits and no settlements.
+    await env.database.db.delete(transactionSplits);
+    await env.database.db.delete(settlements);
+    expect(await ensureDemo(env.database.db, 24, new Date(), 'America/Los_Angeles')).toBe('reset');
+    expect(await ensureDemo(env.database.db, 24, new Date(), 'America/Los_Angeles')).toBe('fresh');
   });
 
   it('exposes the demo login only when demo mode is on', async () => {

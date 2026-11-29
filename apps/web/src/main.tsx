@@ -12,6 +12,7 @@ import './styles/base.css';
 import './styles/components.css';
 import './styles/layout.css';
 import './styles/pages.css';
+import './styles/features.css';
 import { ApiError } from './lib/api';
 import { ToastProvider } from './lib/toast';
 import { installGlobalErrorReporting } from './lib/errorReporting';

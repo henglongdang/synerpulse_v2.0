@@ -1,0 +1,216 @@
+/*
+ * Session 6 components: spending calendar, weekly budget, split & settle, planner templates.
+ * Uses the tokens in tokens.css only.
+ */
+
+/* ------------------------------------------------------------ spending calendar */
+.spend-cal-grid {
+  display: grid;
+  gap: 4px;
+}
+.spend-cal-row {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) minmax(56px, 0.9fr);
+  gap: 4px;
+  align-items: stretch;
+}
+.spend-cal-head span {
+  font-size: var(--text-xs);
+  color: var(--ink-500);
+  text-align: center;
+  padding-bottom: 2px;
+}
+.spend-cal-head .spend-cal-weekhead,
+.spend-cal-week {
+  text-align: right;
+}
+.spend-cal-week {
+  align-self: center;
+  font-size: var(--text-xs);
+  color: var(--ink-700);
+  padding-right: 2px;
+}
+.spend-cal-day {
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  aspect-ratio: 1 / 0.9;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink-900);
+  font: inherit;
+  cursor: pointer;
+  display: grid;
+  place-items: start start;
+  padding: 4px 6px;
+}
+.spend-cal-day:hover {
+  border-color: var(--line-strong);
+}
+.spend-cal-day.future {
+  background: repeating-linear-gradient(135deg, var(--surface-sunken) 0 6px, var(--surface) 6px 12px);
+  color: var(--ink-500);
+}
+.spend-cal-day.today {
+  outline: 2px solid var(--signal-600);
+  outline-offset: 1px;
+}
+.spend-cal-day.selected {
+  box-shadow: 0 0 0 2px var(--forest-800) inset;
+}
+.spend-cal-num {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.spend-cal-dots {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  display: flex;
+  gap: 2px;
+}
+.spend-cal-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--surface);
+  vertical-align: 1px;
+}
+.spend-cal-dot.bill {
+  background: var(--viz-spend);
+}
+.spend-cal-dot.income {
+  background: var(--signal-600);
+}
+.spend-cal-blank {
+  min-height: 44px;
+}
+.spend-cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-4);
+  margin-top: var(--s-3);
+  font-size: var(--text-xs);
+  color: var(--ink-500);
+}
+.spend-cal-ramp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.spend-cal-ramp .ramp {
+  width: 72px;
+  height: 8px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, #dcf6e0, #0c3e28);
+}
+.spend-cal-detail {
+  margin-top: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--forest-600);
+  border-radius: var(--r-sm);
+  background: var(--surface-sunken);
+  display: grid;
+  gap: 4px;
+}
+@media (max-width: 480px) {
+  .spend-cal-row {
+    grid-template-columns: repeat(7, minmax(0, 1fr)) 48px;
+    gap: 3px;
+  }
+  .spend-cal-day {
+    padding: 3px 4px;
+  }
+}
+
+/* ------------------------------------------------------------ weekly budget */
+.week-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+.projection-note {
+  font-size: var(--text-xs);
+  color: var(--ink-500);
+}
+.projection-note.over {
+  color: var(--crit-600);
+}
+
+/* ------------------------------------------------------------ split & settle */
+.balance-row .balance-amount {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.balance-amount.owed {
+  color: var(--good-600);
+}
+.balance-amount.owes {
+  color: var(--crit-600);
+}
+.split-editor {
+  display: grid;
+  gap: var(--s-3);
+}
+.split-people {
+  display: grid;
+  gap: var(--s-2);
+}
+.split-person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 132px;
+  align-items: center;
+  gap: var(--s-3);
+  min-height: 44px;
+}
+.split-person label {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  cursor: pointer;
+}
+.split-total {
+  font-size: var(--text-sm);
+}
+.split-total.mismatch {
+  color: var(--crit-600);
+}
+
+/* ------------------------------------------------------------ planner life-event templates */
+.template-grid {
+  display: grid;
+  gap: var(--s-2);
+}
+.template {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: var(--s-3);
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: var(--s-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.template:hover {
+  border-color: var(--forest-600);
+  background: var(--surface-hover);
+}
+.template-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--leaf-100);
+  color: var(--forest-700);
+}

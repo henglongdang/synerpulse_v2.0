@@ -67,7 +67,7 @@ export default function NotificationsPage() {
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         ) : q.data!.items.length === 0 ? (
-          <EmptyState icon={<Bell size={22} />} title="You’re all caught up">
+          <EmptyState art="inbox" title="You’re all caught up">
             We’ll let you know when a budget is close to its limit, a bill is due, cash may run short, or someone mentions you.
           </EmptyState>
         ) : (

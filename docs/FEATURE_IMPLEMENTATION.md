@@ -28,6 +28,13 @@
 | Delivery by email or push | P | ⏳ | email transport interface exists (console/SMTP) for auth emails | — |
 | Activity feed (audit log, private events hidden) | P | ✅ | `activity_events` | api `permissions.test` |
 | Automation rules (categorise, tag, % to goal; chained) | P | ✅ | `rules/engine.ts`, `/rules` | api `finance.test`, `planning.test` |
+| Split expenses & settle up: payer + shares to the cent, balances, fewest-payments suggestions, settlement log (paper: shared costs settled "in a spreadsheet and WhatsApp"; roommate and co-parent personas) | P (interviews), N | ✅ session 6 | `/transactions/:id/split`, `/balances`, `/settlements`, `transaction_splits`, `settlements` | api `features6.test`, e2e `features` |
+| Weekly budget view (evaluation: "weekly as well as monthly views") | P (evaluation) | ✅ session 6 | `GET /budget-week` | api `features6.test`, e2e `features` |
+| Spending calendar: daily heat map, bills and income due, weekly totals, day details | N | ✅ session 6 | `GET /calendar` | api `features6.test`, e2e `features` |
+| Budget projection to month end (hatched bar, "on pace for") | N | ✅ session 6 | client-side from `monthElapsedBp` | visual check |
+| Forecast range when irregular income runs low | P (forecasting for gig workers) | ✅ session 6 | `lowIncome` in `POST /forecast` | api `features6.test`, e2e `features` |
+| Life-event templates in the planner (job loss, new baby, moving, side income) | P (progressive disclosure) | ✅ session 6 | client presets over existing adjustments | e2e `features` |
+| Spot illustrations for empty states | N | ✅ session 6 | `components/illustrations.tsx` | visual check, axe |
 
 ## Prototype screens
 

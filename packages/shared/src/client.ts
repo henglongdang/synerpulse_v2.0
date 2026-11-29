@@ -7,4 +7,4 @@ export * from './dates';
 export * from './constants';
 export * from './permissions';
 export * from './types';
-export type { Adjustment, ForecastRequest, CsvImportRequest } from './schemas';
+export type { Adjustment, ForecastRequest, CsvImportRequest, SetSplitRequest } from './schemas';

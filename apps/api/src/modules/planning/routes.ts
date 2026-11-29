@@ -18,6 +18,8 @@ import {
   updateGoalSchema,
   updateRecurringSchema,
   zMonth,
+  calendarQuery,
+  weekBudgetQuery,
   type ScenarioDTO,
 } from '@synerpulse/shared';
 import {
@@ -38,6 +40,7 @@ import { assertCap, currentHousehold, householdToday, currentUser, idParam, requ
 import { logActivity } from '../../lib/activity';
 import { budgetMonth, listGoals, listRecurring, periodTotals, planForMonth, toRecurringDTO } from '../finance/service';
 import { stepAfter } from '../finance/recurrence';
+import { spendingCalendar, weekBudget } from '../finance/calendar';
 import { runForecast } from '../forecast/service';
 import { createTransaction } from '../transactions/service';
 import { afterLedgerChange, evaluateGoals } from '../alerts/service';
@@ -46,6 +49,22 @@ import { getVisibleAccount } from '../accounts/service';
 export const planningRouter = Router({ mergeParams: true });
 
 // ================================================================ budgets
+/** Day-by-day spending for a month, with the bills and income due in it (Budget → Spending calendar). */
+planningRouter.get('/calendar', async (req, res) => {
+  const h = currentHousehold(req);
+  const q = parse(calendarQuery, req.query);
+  const today = householdToday(h);
+  res.json({ calendar: await spendingCalendar(db(), h.id, currentUser(req).id, q.scope, q.month ?? monthKey(today), today) });
+});
+
+/** The shared budget for one Monday–Sunday week (Budget → Week view). */
+planningRouter.get('/budget-week', async (req, res) => {
+  const h = currentHousehold(req);
+  const q = parse(weekBudgetQuery, req.query);
+  const today = householdToday(h);
+  res.json({ week: await weekBudget(db(), h.id, currentUser(req).id, q.date ?? today, today) });
+});
+
 planningRouter.get('/budgets/overview', async (req, res) => {
   const h = currentHousehold(req);
   const user = currentUser(req);

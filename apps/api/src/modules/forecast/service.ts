@@ -44,6 +44,10 @@ export async function runForecast(
   };
   const baseline = simulate(inputs);
   const scenario = req.adjustments.length ? simulate(inputs, req.adjustments) : null;
+  // Range: rerun the shown projection with irregular income at its minimum (only meaningful when
+  // the request uses expected income and some stream has a lower minimum).
+  const hasRange = req.incomeMode === 'expected' && incomes.some((r) => r.minAmountCents != null && r.minAmountCents < r.amountCents);
+  const lowIncome = hasRange ? simulate({ ...inputs, incomeMode: 'conservative' }, req.adjustments).series : null;
 
   return {
     asOf: today,
@@ -53,6 +57,7 @@ export async function runForecast(
     safetyBufferCents,
     baseline: baseline.series,
     scenario: scenario?.series ?? null,
+    lowIncome,
     assumptions: {
       startingBalanceCents,
       liquidAccounts: liquid,

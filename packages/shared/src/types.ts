@@ -118,6 +118,8 @@ export interface TransactionDTO {
   updatedBy: { id: string; name: string } | null;
   commentCount: number;
   attachmentCount: number;
+  /** Shared between members (see Split & settle). */
+  isSplit: boolean;
   createdAt: string;
   updatedAt: string;
   canEdit: boolean;
@@ -315,6 +317,12 @@ export interface ForecastResultDTO {
   safetyBufferCents: number;
   baseline: ForecastSeriesDTO;
   scenario: ForecastSeriesDTO | null;
+  /**
+   * The same projection (with the scenario, if any) when irregular income comes in at its stated
+   * minimum. Lets the planner shade a range between "expected" and "if income runs low".
+   * Null when the request is already conservative or no income stream has a lower minimum.
+   */
+  lowIncome: ForecastSeriesDTO | null;
   /** Transparent derivation of the baseline: what the engine assumed. */
   assumptions: {
     startingBalanceCents: number;
@@ -395,4 +403,105 @@ export interface ImportResultDTO {
   duplicateCount: number;
   errorCount: number;
   importedCount?: number;
+}
+
+// ---------- spending calendar & weekly budget (session 6) ----------
+export interface CalendarDayDTO {
+  date: string;
+  /** Spending (expenses) on the day, positive cents. */
+  spendCents: number;
+  incomeCents: number;
+  /** Number of income and expense entries. */
+  count: number;
+}
+
+export interface CalendarBillDTO {
+  date: string;
+  label: string;
+  amountCents: number;
+  kind: 'bill' | 'income';
+  /** Already posted to the ledger (past) or still scheduled (future). */
+  status: 'paid' | 'scheduled';
+}
+
+export interface SpendingCalendarDTO {
+  month: string;
+  /** Every day of the month, in order. */
+  days: CalendarDayDTO[];
+  bills: CalendarBillDTO[];
+  totalSpendCents: number;
+  /** Average daily spending over the three months before this one (for the colour scale's reference). */
+  typicalDailySpendCents: number;
+}
+
+export interface WeekBudgetLineDTO {
+  categoryId: string;
+  categoryName: string;
+  group: CategoryGroup;
+  /** The monthly budget spread over the week's days (each day: monthly budget ÷ days in that month). */
+  allowanceCents: number;
+  spentCents: number;
+}
+
+export interface WeekBudgetDTO {
+  start: string;
+  end: string;
+  /** Days of the week already over (0–7) — the pace marker for the current week. */
+  elapsedDays: number;
+  totalAllowanceCents: number;
+  totalSpentCents: number;
+  previousWeekSpentCents: number;
+  /** Categories paid by a scheduled bill (rent, daycare) are left out: a weekly slice of a monthly bill means little. */
+  excludedBillCategories: number;
+  lines: WeekBudgetLineDTO[];
+}
+
+// ---------- split expenses & settle up (session 6) ----------
+export interface SplitShareDTO {
+  userId: string;
+  name: string;
+  amountCents: number;
+}
+
+export interface SplitDTO {
+  transactionId: string;
+  paidBy: { id: string; name: string };
+  /** Every participant's share, the payer's own share included. Shares add up to the expense. */
+  shares: SplitShareDTO[];
+}
+
+export interface MemberBalanceDTO {
+  userId: string;
+  name: string;
+  /** Positive: the household owes this member. Negative: this member owes others. */
+  netCents: number;
+}
+
+export interface SettlementDTO {
+  id: string;
+  from: { id: string; name: string };
+  to: { id: string; name: string };
+  amountCents: number;
+  date: string;
+  note: string | null;
+  createdBy: { id: string; name: string } | null;
+  createdAt: string;
+}
+
+export interface SplitActivityDTO {
+  transactionId: string;
+  date: string;
+  description: string;
+  totalCents: number;
+  paidBy: { id: string; name: string };
+  /** What the other participants owe the payer for this expense. */
+  owedToPayerCents: number;
+}
+
+export interface BalancesDTO {
+  members: MemberBalanceDTO[];
+  /** The fewest payments that settle everyone up (largest debt paid to largest credit first). */
+  suggestions: { from: { id: string; name: string }; to: { id: string; name: string }; amountCents: number }[];
+  recentSplits: SplitActivityDTO[];
+  settlements: SettlementDTO[];
 }

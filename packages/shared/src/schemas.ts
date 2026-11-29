@@ -387,3 +387,31 @@ export const csvImportSchema = z
     path: ['mapping'],
   });
 export type CsvImportRequest = z.infer<typeof csvImportSchema>;
+
+// ---------- spending calendar, weekly budget (session 6) ----------
+export const calendarQuery = z.object({
+  month: zMonth.optional(),
+  scope: z.enum(SCOPES).default('household'),
+});
+export const weekBudgetQuery = z.object({ date: zISODate.optional() });
+
+// ---------- split expenses & settle up (session 6) ----------
+export const setSplitSchema = z.object({
+  paidBy: zId,
+  shares: z
+    .array(z.object({ userId: zId, amountCents: zPositiveCents }))
+    .min(2, 'Split between at least two people')
+    .max(20)
+    .refine((s) => new Set(s.map((x) => x.userId)).size === s.length, 'Each person can appear only once'),
+});
+export type SetSplitRequest = z.infer<typeof setSplitSchema>;
+
+export const createSettlementSchema = z
+  .object({
+    fromUserId: zId,
+    toUserId: zId,
+    amountCents: zPositiveCents,
+    date: zISODate,
+    note: z.string().trim().max(200).optional().nullable(),
+  })
+  .refine((v) => v.fromUserId !== v.toUserId, { message: 'Choose two different people', path: ['toUserId'] });

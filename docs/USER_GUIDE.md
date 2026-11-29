@@ -40,7 +40,9 @@ Joining someone else's household? Open the invitation link they sent you, then c
 - **Offline?** If SynerPulse is already open when the connection drops, you can still add entries. They show under *Saved on this device* and are sent automatically when you're back online. The app can't *open* without a connection, because your financial data is never stored on the device. It tells you so and reloads by itself once you're back online.
 
 ## 5. Budget
-- Use the month arrows to look back or ahead.
+- Use the month arrows to look back or ahead. Switch **Month | Week** to see one Monday–Sunday week: each category's monthly budget is spread across the week, day by day, and compared with what was spent. Bills like rent are left out of the weekly view, since a weekly slice of rent means little.
+- In the current month, the **hatched part of each bar** shows where your spending is heading at today's pace, with an "on pace for $X" note.
+- The **spending calendar** shades each day by how much was spent (darker means more) and marks bills and income due with dots. The last column totals each week. Select a day to see its details and jump to that day's entries.
 - Each group shows spending against its limit; open a group to see its categories. *On track*, *Near limit* and *Over* are shown with an icon and a word, not just colour. Categories paid by a scheduled bill (rent, for example) are marked **Bill**, and reaching 100% there is expected.
 - **Set budget** changes the limits from that month onward. *Reset this month* brings back the previous plan.
 - **Saving goals:** see progress, the monthly amount needed to hit your date, and whether you're on track. *Add money* records a contribution or withdrawal.
@@ -48,10 +50,11 @@ Joining someone else's household? Open the invitation link they sent you, then c
 
 ## 6. Planner: "what if…?"
 1. Pick a horizon (3 months to 2 years), monthly or weekly detail, and *Expected* or *Conservative* income.
-2. Choose a starting point, such as *Income drops 30%*, *Delay a payment 2 weeks*, *A big one-off expense*, *Spend 10% less day-to-day*, or *A new monthly cost*. Adjust it with the sliders, or combine several.
+2. Choose a starting point. **Life events** add several changes at once: *Lose a job for two months*, *A new baby*, *Move somewhere cheaper*, *Start a side income*. **Single changes** add one: *Income drops 30%*, *Delay a payment 2 weeks*, *A big one-off expense*, *Spend 10% less day-to-day*, *A new monthly cost*. Every change stays editable, and you can combine several.
 3. Compare **As things are** with **With your changes**. The planner tells you the day cash would first run out, if it would, and the lowest point.
-4. *How this is calculated* lists exactly what it assumed.
-5. **Save scenario** to share it with your household.
+4. When some income is irregular (freelance, say), the **shaded band** shows the range between your expected income and each stream's stated minimum, so you can see how low cash could go in a slow month.
+5. *How this is calculated* lists exactly what it assumed.
+6. **Save scenario** to share it with your household.
 
 ## 7. Household (owners and admins)
 
@@ -67,6 +70,7 @@ Joining someone else's household? Open the invitation link they sent you, then c
 - **Private accounts** are visible only to you. Nobody else sees them, not even owners or admins, and they don't count toward household totals.
 - **Categories:** add, rename or archive.
 - **Automation:** rules that run when entries are added. For example, *When income is tagged "freelance" → put 20% toward "Down payment"*.
+- **Split & settle:** open any expense on a shared account, choose the **Split** tab, pick who paid and who shares it (*Split equally* does the maths to the cent), and save. *Household → Split & settle* shows who owes whom, the fewest payments that would settle everyone up, and a log. When money changes hands (cash, a bank transfer, a payment app), *Record* it. Recording changes who owes whom, not your account balances. Changing an expense's amount removes its split, so re-split it afterwards.
 
 ## 8. Notifications and activity
 - The **bell** collects budget warnings, bill reminders, cash-shortfall warnings, goal milestones, mentions and changes to your access. Choose which you get in *Settings → Alerts & nudges*.

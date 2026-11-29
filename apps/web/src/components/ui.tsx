@@ -18,6 +18,7 @@ import { AlertCircle, AlertTriangle, CheckCircle2, Lock, RefreshCw, Users, X } f
 import { centsToDecimalString, parseMoneyToCents } from '@synerpulse/shared/client';
 import { ApiError } from '../lib/api';
 import { avatarColor, initials, money } from '../lib/format';
+import { Illustration, type IllustrationName } from './illustrations';
 
 // ------------------------------------------------------------------ buttons
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -314,12 +315,17 @@ export function Skeleton({ h = 16, w = '100%', style }: { h?: number; w?: number
   return <div className="skeleton" style={{ height: h, width: w, ...style }} aria-hidden />;
 }
 
-export function EmptyState({ icon, title, children, action }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode }) {
+/** Empty state: an illustration (or an icon) above a heading, a line of text and an optional action. */
+export function EmptyState({ icon, art, title, children, action }: { icon?: ReactNode; art?: IllustrationName; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="empty">
-      <div className="empty-icon" aria-hidden>
-        {icon}
-      </div>
+      {art ? (
+        <Illustration name={art} />
+      ) : (
+        <div className="empty-icon" aria-hidden>
+          {icon}
+        </div>
+      )}
       <h3>{title}</h3>
       {children && <p>{children}</p>}
       {action}
@@ -402,10 +408,16 @@ export function StatusBadge({ status }: { status: 'ok' | 'warning' | 'over' | 'u
   );
 }
 
-export function Meter({ valueBp, status, paceBp, label }: { valueBp: number; status?: 'ok' | 'warning' | 'over' | 'unbudgeted'; paceBp?: number; label: string }) {
+/**
+ * Budget meter: the fill is what's spent, the tick is today's share of the period, and the optional
+ * hatched projection shows where the current pace ends the period (a bullet-chart reading).
+ */
+export function Meter({ valueBp, status, paceBp, projectedBp, label }: { valueBp: number; status?: 'ok' | 'warning' | 'over' | 'unbudgeted'; paceBp?: number; projectedBp?: number; label: string }) {
   const cls = status === 'over' ? 'over' : status === 'warning' ? 'warn' : '';
+  const showProjection = projectedBp != null && projectedBp > valueBp;
   return (
     <div className={`meter ${cls}`} role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(valueBp / 100)}>
+      {showProjection && <div className={`meter-projection ${projectedBp > 10_000 ? 'over' : ''}`} style={{ width: `${Math.min(100, projectedBp / 100)}%` }} />}
       <div className="meter-fill" style={{ width: `${Math.min(100, valueBp / 100)}%` }} />
       {paceBp != null && paceBp > 0 && paceBp < 10_000 && <div className="meter-pace" style={{ left: `calc(${paceBp / 100}% - 1px)` }} title="Today" />}
     </div>

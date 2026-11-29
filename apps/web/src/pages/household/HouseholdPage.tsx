@@ -27,8 +27,9 @@ import { localToday, money, relativeTime, shortDate, timeZoneOptions } from '../
 import { Avatar, Button, ConfirmDialog, Dialog, EmptyState, ErrorState, Field, FormError, Input, MoneyInput, Select, Skeleton, Tabs, VisibilityBadge } from '../../components/ui';
 import { AccountIcon, CategoryIcon } from '../../components/icons';
 import { AccountForm } from '../../features/forms';
+import { SettleUp } from '../../features/splits/SettleUp';
 
-type Tab = 'members' | 'accounts' | 'categories' | 'rules' | 'settings';
+type Tab = 'members' | 'splits' | 'accounts' | 'categories' | 'rules' | 'settings';
 
 export default function HouseholdPage() {
   const { household } = useHousehold();
@@ -39,7 +40,7 @@ export default function HouseholdPage() {
       <div className="page-head">
         <div>
           <h1>{household.name}</h1>
-          <p>Who’s in the household, what they can do, and the accounts and rules you share.</p>
+          <p>Who’s in the household, what they can do, who owes whom, and the accounts and rules you share.</p>
         </div>
       </div>
       <Tabs<Tab>
@@ -48,6 +49,7 @@ export default function HouseholdPage() {
         onChange={(t) => setParams(t === 'members' ? {} : { tab: t }, { replace: true })}
         options={[
           { value: 'members', label: 'Members' },
+          { value: 'splits', label: 'Split & settle' },
           { value: 'accounts', label: 'Accounts' },
           { value: 'categories', label: 'Categories' },
           { value: 'rules', label: 'Automation' },
@@ -56,6 +58,7 @@ export default function HouseholdPage() {
       />
       <div style={{ marginTop: 20 }}>
         {tab === 'members' && <Members />}
+        {tab === 'splits' && <SettleUp />}
         {tab === 'accounts' && <Accounts />}
         {tab === 'categories' && <Categories />}
         {tab === 'rules' && <Rules />}

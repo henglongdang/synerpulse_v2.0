@@ -51,7 +51,7 @@ These were checked with a colour-vision-deficiency validator covering lightness 
 | < 768 px | Prototype header (avatar · logo · search, bell), **bottom tabs** (Spend · Budget · Dashboard · Planner), floating "Add" button; dialogs become bottom sheets; the ledger table becomes day-grouped cards |
 
 ## Components (`src/components/ui.tsx`)
-Button (primary, secondary, accent, ghost, danger; sm/md; loading), IconButton, Field (label, hint and error wiring with `aria-invalid` and `aria-describedby`), Input, Select, Textarea, **MoneyInput** (exact parsing to cents), Dialog (focus trap, Escape, returns focus; becomes a drawer or sheet), ConfirmDialog, Menu, Tabs, Segmented, Meter (with today's pace tick), Badge, StatusBadge, VisibilityBadge, Avatar, Amount, EmptyState, ErrorState, FormError, Skeleton, Spinner, PageLoading. Toasts come from `lib/toast.tsx` (with an optional Undo action).
+Button (primary, secondary, accent, ghost, danger; sm/md; loading), IconButton, Field (label, hint and error wiring with `aria-invalid` and `aria-describedby`), Input, Select, Textarea, **MoneyInput** (exact parsing to cents), Dialog (focus trap, Escape, returns focus; becomes a drawer or sheet), ConfirmDialog, Menu, Tabs, Segmented, Meter (with today's pace tick and an optional hatched **projection** to the end of the period), Badge, StatusBadge, VisibilityBadge, Avatar, Amount, EmptyState (with an optional `art` illustration), ErrorState, FormError, Skeleton, Spinner, PageLoading. Toasts come from `lib/toast.tsx` (with an optional Undo action).
 
 ## Charts (`src/components/charts.tsx`)
 D3 scales and shapes rendered as React SVG.
@@ -59,6 +59,9 @@ D3 scales and shapes rendered as React SVG.
 - **Interaction:** crosshair tooltip listing every series (keyboard: arrow keys), and a legend for two or more series.
 - **Accessibility:** every chart has a "View as table" alternative and an `aria-label` summary.
 - **Forms in use:** LineChart (net worth, forecast), ColumnChart (income vs spending), SegmentedBar (part-to-whole, replacing the prototype's donut), RankedBars, ProgressRing (goals).
+- **Range band (session 6):** LineChart takes an optional `band` (a low and a high array) drawn as a 16%-opacity fill behind the lines. The planner uses it for "if irregular income runs low"; the caller adds it to the legend as a swatch and to the table view as a column.
+- **Spending calendar (session 6, `components/SpendingCalendar.tsx`):** a Monday-first month grid with a weekly-total column. Days are shaded with one sequential hue (`#dcf6e0` → `#0c3e28`); days with no spending stay white, and future days are hatched. The top of the scale is the larger of the 90th-percentile day and twice the median day, so a rent day caps at the darkest shade instead of flattening every other day; the legend states that top value. Dots mark bills (spend orange) and income (Signal blue). Text on dark cells switches to light ink. Every day is a labelled button with a details panel, and the table view lists every day.
+- **Budget projection (session 6):** in the current month, from a quarter of the way in, each budget bar adds a hatched segment showing where today's pace ends the month (spent ÷ share of month elapsed), plus an "on pace for $X" note. Categories paid by a scheduled bill get no projection.
 
 ## Interaction and motion
 - Transitions are 120–200 ms with ease-out, and are disabled under `prefers-reduced-motion`.
@@ -67,7 +70,9 @@ D3 scales and shapes rendered as React SVG.
 - Every mutation gives feedback: a success toast, an inline field error, or a conflict dialog. Destructive actions confirm first, or offer Undo.
 
 ## Iconography and imagery
-Lucide line icons at 16–22 px, used consistently by meaning (category, account type and goal icons are mapped in `components/icons.tsx`). There is no decorative illustration; the logo is the only brand imagery (see `brand/README.md`).
+Lucide line icons at 16–22 px, used consistently by meaning (category, account type and goal icons are mapped in `components/icons.tsx`).
+
+**Spot illustrations (session 6, `components/illustrations.tsx`):** nine original line drawings for empty states and onboarding: `ledger`, `goals`, `calendar`, `inbox`, `activity`, `offline`, `split`, `budget`, `forecast`. One style for all: a 160×120 grid, a soft mint blob (`--leaf-100`) behind, objects outlined in forest ink (2 px, round joins), white and `--leaf-300` fills, and at most two accents (`--pulse-500`, `--signal-600`). They are decorative (`aria-hidden`); the empty state's heading and text carry the meaning. Use them through `<EmptyState art="…">`. They are not the logo, which must not be redrawn (see `brand/README.md`).
 
 ## Not yet done
 Dark mode (the tokens are ready to be redefined), a texture fill for print and forced-colours charts, and a multilingual UI.

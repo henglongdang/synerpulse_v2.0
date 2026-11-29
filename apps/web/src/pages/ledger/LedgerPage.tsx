@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowDownUp, ChevronLeft, ChevronRight, CloudOff, Download, FileUp, Lock, MessageSquare, Paperclip, ReceiptText, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, ChevronRight, CloudOff, Download, FileUp, Lock, MessageSquare, Paperclip, ReceiptText, RotateCcw, Search, Trash2, Users, X } from 'lucide-react';
 import { addMonths, CATEGORY_GROUP_LABELS, EXPENSE_GROUPS, monthLabel, type Paginated, type SmartTipDTO, type TransactionDTO } from '@synerpulse/shared/client';
 import { api, qs } from '../../lib/api';
 import { useHousehold } from '../../lib/session';
@@ -263,7 +263,7 @@ function Ledger() {
               Try a different search or remove a filter.
             </EmptyState>
           ) : (
-            <EmptyState icon={<ReceiptText size={22} />} title={scope === 'personal' ? 'No private entries yet' : 'The ledger is empty'}>
+            <EmptyState art="ledger" title={scope === 'personal' ? 'No private entries yet' : 'The ledger is empty'}>
               Add spending or income as it happens, import a bank CSV, or mark a bill as paid.
             </EmptyState>
           )
@@ -311,6 +311,7 @@ function Ledger() {
                             </span>
                           )}
                           {t.attachmentCount > 0 && <Paperclip size={12} aria-label="Has receipt" />}
+                          {t.isSplit && <Users size={12} aria-label="Split between members" />}
                           {t.version > 1 && <span title={`Edited · version ${t.version}`}>edited</span>}
                         </div>
                       </td>
@@ -349,6 +350,7 @@ function Ledger() {
                               {t.accountName}
                               {!g.date ? ` · ${shortDate(t.date)}` : ''}
                               {t.commentCount ? ` · ${t.commentCount} comment${t.commentCount > 1 ? 's' : ''}` : ''}
+                              {t.isSplit ? ' · Split' : ''}
                             </div>
                           </div>
                           <span className={`row-amount ${t.amountCents > 0 ? 'amount-in' : ''}`}>{money(t.amountCents, currency, { signed: true })}</span>

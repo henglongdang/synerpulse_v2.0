@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FileText, History, Lock, MessageSquare, Paperclip, Pencil, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { FileText, History, Lock, MessageSquare, Paperclip, Pencil, RotateCcw, Trash2, Upload, Users } from 'lucide-react';
 import type { AttachmentDTO, CommentDTO, RevisionDTO, TransactionDTO } from '@synerpulse/shared/client';
 import { api, ApiError } from '../../lib/api';
 import { useHousehold } from '../../lib/session';
@@ -10,8 +10,9 @@ import { money, relativeTime, shortDate } from '../../lib/format';
 import { Avatar, Button, ConfirmDialog, Dialog, EmptyState, ErrorState, Skeleton, Tabs, Textarea, VisibilityBadge } from '../../components/ui';
 import { CategoryIcon } from '../../components/icons';
 import { useEntryDialog } from '../../features/entry/EntryDialog';
+import { SplitPanel } from '../../features/splits/SplitPanel';
 
-type Tab = 'comments' | 'history' | 'receipts';
+type Tab = 'comments' | 'history' | 'receipts' | 'split';
 
 function describeValue(field: string, v: unknown, currency: string, names: Record<string, string>): string {
   if (v === null || v === undefined || v === '') return '—';
@@ -147,11 +148,16 @@ export function TransactionDrawer({ id, onClose }: { id: string; onClose: () => 
               { value: 'comments', label: <span className="cluster" style={{ gap: 6 }}><MessageSquare size={15} /> Comments{txn.commentCount ? ` (${txn.commentCount})` : ''}</span> },
               { value: 'history', label: <span className="cluster" style={{ gap: 6 }}><History size={15} /> History</span> },
               { value: 'receipts', label: <span className="cluster" style={{ gap: 6 }}><Paperclip size={15} /> Receipts{txn.attachmentCount ? ` (${txn.attachmentCount})` : ''}</span> },
+              // Only expenses on shared accounts can be split (the others must be able to see them).
+              ...(txn.type === 'expense' && txn.accountVisibility === 'shared'
+                ? [{ value: 'split' as const, label: <span className="cluster" style={{ gap: 6 }}><Users size={15} /> Split{txn.isSplit ? ' ✓' : ''}</span> }]
+                : []),
             ]}
           />
           {tab === 'comments' && <Comments txn={txn} />}
           {tab === 'history' && <HistoryPanel txn={txn} />}
           {tab === 'receipts' && <Receipts txn={txn} />}
+          {tab === 'split' && <SplitPanel txn={txn} />}
         </div>
       )}
       <ConfirmDialog

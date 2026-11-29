@@ -1,14 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
-import { Archive, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, SkipForward, Target, Trash2 } from 'lucide-react';
+import { Archive, CalendarClock, ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, SkipForward, Trash2 } from 'lucide-react';
 import {
   addMonths,
   CATEGORY_GROUP_LABELS,
   EXPENSE_GROUPS,
   FREQUENCY_LABELS,
+  addDays,
   monthLabel,
+  startOfWeek,
   type BudgetMonthDTO,
+  type SpendingCalendarDTO,
+  type WeekBudgetDTO,
   type GoalDTO,
   type RecurringDTO,
 } from '@synerpulse/shared/client';
@@ -19,12 +23,15 @@ import { useToast } from '../../lib/toast';
 import { localToday, money, pct, shortDate } from '../../lib/format';
 import { Button, ConfirmDialog, Dialog, EmptyState, ErrorState, Field, FormError, Meter, MoneyInput, Segmented, Skeleton, StatusBadge, Tabs } from '../../components/ui';
 import { ColumnChart, Legend, ProgressRing, TableView } from '../../components/charts';
+import { SpendingCalendar } from '../../components/SpendingCalendar';
 import { CategoryIcon, GoalIcon } from '../../components/icons';
 import { GoalForm, RecurringForm } from '../../features/forms';
 
 export default function BudgetPage() {
   const { can } = useHousehold();
   const [month, setMonth] = useState(localToday().slice(0, 7));
+  const [view, setView] = useState<'month' | 'week'>('month');
+  const [weekDate, setWeekDate] = useState(localToday());
   const [editing, setEditing] = useState(false);
   const thisMonth = localToday().slice(0, 7);
   const location = useLocation();
@@ -39,6 +46,28 @@ export default function BudgetPage() {
           <p>Shared spending limits, savings goals and the bills that keep coming.</p>
         </div>
         <div className="cluster">
+          <Segmented
+            label="Budget view"
+            value={view}
+            onChange={setView}
+            options={[
+              { value: 'month', label: 'Month' },
+              { value: 'week', label: 'Week' },
+            ]}
+          />
+          {view === 'week' ? (
+            <div className="month-switch">
+              <button className="icon-btn icon-btn-sm" aria-label="Previous week" onClick={() => setWeekDate((d) => addDays(startOfWeek(d), -7))}>
+                <ChevronLeft size={18} />
+              </button>
+              <span className="num" style={{ minWidth: 132, textAlign: 'center', fontWeight: 600 }}>
+                {weekLabel(startOfWeek(weekDate))}
+              </span>
+              <button className="icon-btn icon-btn-sm" aria-label="Next week" disabled={startOfWeek(weekDate) >= startOfWeek(localToday())} onClick={() => setWeekDate((d) => addDays(startOfWeek(d), 7))}>
+                <ChevronRight size={18} />
+              </button>
+            </div>
+          ) : (
           <div className="month-switch">
             <button className="icon-btn icon-btn-sm" aria-label="Previous month" onClick={() => setMonth(addMonths(`${month}-01`, -1).slice(0, 7))}>
               <ChevronLeft size={18} />
@@ -50,6 +79,7 @@ export default function BudgetPage() {
               <ChevronRight size={18} />
             </button>
           </div>
+          )}
           {can('budgets.manage') && (
             <Button variant="primary" icon={<Pencil size={16} />} onClick={() => setEditing(true)}>
               Set budget
@@ -59,7 +89,14 @@ export default function BudgetPage() {
       </div>
       <div className="grid-main-side">
         <div className="stack" style={{ gap: 20 }}>
-          <BudgetMonth month={month} onEdit={() => setEditing(true)} />
+          {view === 'month' ? (
+            <>
+              <BudgetMonth month={month} onEdit={() => setEditing(true)} />
+              <CalendarCard month={month} />
+            </>
+          ) : (
+            <WeekBudget date={weekDate} />
+          )}
           <Overview />
         </div>
         <div className="stack" style={{ gap: 20 }}>
@@ -85,12 +122,17 @@ function BudgetMonth({ month, onEdit }: { month: string; onEdit: () => void }) {
   if (!b.planMonth)
     return (
       <div className="card">
-        <EmptyState icon={<Target size={22} />} title="No budget set yet" action={can('budgets.manage') ? <Button variant="primary" onClick={onEdit}>Set a monthly budget</Button> : undefined}>
+        <EmptyState art="budget" title="No budget set yet" action={can('budgets.manage') ? <Button variant="primary" onClick={onEdit}>Set a monthly budget</Button> : undefined}>
           Pick limits for the categories you want to watch. They carry forward each month until you change them.
         </EmptyState>
       </div>
     );
   const left = b.totalBudgetCents - b.totalSpentCents;
+  // Where the current pace ends the month: only for the current month, at least a quarter of the
+  // way in, and for categories not paid by one scheduled bill.
+  const pace = isCurrent && b.monthElapsedBp >= 2500 ? b.monthElapsedBp : null;
+  const projectBp = (spent: number, budget: number) => (pace && budget > 0 ? Math.round((spent * 10_000 * 10_000) / (pace * budget)) : undefined);
+  const totalProjected = pace ? Math.round((b.totalSpentCents * 10_000) / pace) : null;
   return (
     <section className={`card ${q.isFetching ? 'refetching' : ''}`} aria-labelledby="bm-title">
       <div className="card-body stack" style={{ gap: 14 }}>
@@ -119,7 +161,22 @@ function BudgetMonth({ month, onEdit }: { month: string; onEdit: () => void }) {
             </div>
           </div>
         </div>
-        <Meter valueBp={b.totalBudgetCents ? Math.round((b.totalSpentCents / b.totalBudgetCents) * 10_000) : 0} paceBp={isCurrent ? b.monthElapsedBp : undefined} status={left < 0 ? 'over' : 'ok'} label="Total budget used" />
+        <Meter
+          valueBp={b.totalBudgetCents ? Math.round((b.totalSpentCents / b.totalBudgetCents) * 10_000) : 0}
+          paceBp={isCurrent ? b.monthElapsedBp : undefined}
+          projectedBp={projectBp(b.totalSpentCents, b.totalBudgetCents)}
+          status={left < 0 ? 'over' : 'ok'}
+          label="Total budget used"
+        />
+        {totalProjected != null && b.totalBudgetCents > 0 && (
+          <p className={`projection-note ${totalProjected > b.totalBudgetCents ? 'over' : ''}`}>
+            At this pace the month ends around {money(totalProjected, currency, { noCents: true })},{' '}
+            {totalProjected > b.totalBudgetCents
+              ? `${money(totalProjected - b.totalBudgetCents, currency, { noCents: true })} over`
+              : `${money(b.totalBudgetCents - totalProjected, currency, { noCents: true })} under`}{' '}
+            the plan. The hatched part of each bar shows the projection.
+          </p>
+        )}
         {b.planMonth !== month && <p className="xs muted">Using the plan set in {monthLabel(b.planMonth, 'long')} — plans carry forward until changed.</p>}
       </div>
       <hr className="rule rule-green" />
@@ -160,11 +217,22 @@ function BudgetMonth({ month, onEdit }: { month: string; onEdit: () => void }) {
                               {l.budgetCents > 0 && <span className="muted"> of {money(l.budgetCents, currency, { noCents: true })}</span>}
                             </span>
                           </div>
-                          {l.budgetCents > 0 && <Meter valueBp={l.usedBp} status={l.status} paceBp={isCurrent && !l.billCovered ? b.monthElapsedBp : undefined} label={`${l.categoryName} budget used`} />}
+                          {l.budgetCents > 0 && (
+                            <Meter
+                              valueBp={l.usedBp}
+                              status={l.status}
+                              paceBp={isCurrent && !l.billCovered ? b.monthElapsedBp : undefined}
+                              projectedBp={l.billCovered ? undefined : projectBp(l.spentCents, l.budgetCents)}
+                              label={`${l.categoryName} budget used`}
+                            />
+                          )}
                           <div className="spread xs">
                             <StatusBadge status={l.status} />
                             {l.budgetCents > 0 && (
-                              <span className="muted num">{l.remainingCents >= 0 ? `${money(l.remainingCents, currency)} left` : `${money(-l.remainingCents, currency)} over`}</span>
+                              <span className="muted num">
+                                {l.remainingCents >= 0 ? `${money(l.remainingCents, currency)} left` : `${money(-l.remainingCents, currency)} over`}
+                                {!l.billCovered && pace && l.spentCents > 0 ? ` · on pace for ${money(Math.round((l.spentCents * 10_000) / pace), currency, { noCents: true })}` : ''}
+                              </span>
                             )}
                           </div>
                         </div>
@@ -177,6 +245,128 @@ function BudgetMonth({ month, onEdit }: { month: string; onEdit: () => void }) {
           );
         })}
       </ul>
+    </section>
+  );
+}
+
+function weekLabel(start: string): string {
+  const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  return `${fmt(start)} – ${fmt(addDays(start, 6))}`;
+}
+
+/** Budget → Week: the month's plan spread over one Monday–Sunday week (session 6). */
+function WeekBudget({ date }: { date: string }) {
+  const { base, hid, currency } = useHousehold();
+  const q = useQuery({ queryKey: ['budget-week', hid, startOfWeek(date)], queryFn: () => api.get<{ week: WeekBudgetDTO }>(`${base}/budget-week?date=${date}`).then((r) => r.week), placeholderData: (p) => p });
+  if (q.isLoading) return <div className="card card-pad"><Skeleton h={220} /></div>;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => q.refetch()} />;
+  const w = q.data!;
+  const paceBp = w.elapsedDays > 0 && w.elapsedDays < 7 ? Math.round((w.elapsedDays / 7) * 10_000) : undefined;
+  const left = w.totalAllowanceCents - w.totalSpentCents;
+  const vsLast = w.totalSpentCents - w.previousWeekSpentCents;
+  if (!w.lines.length)
+    return (
+      <div className="card">
+        <EmptyState art="budget" title="Nothing budgeted or spent this week">
+          Set a monthly budget and SynerPulse spreads it across each week, day by day.
+        </EmptyState>
+      </div>
+    );
+  return (
+    <section className={`card ${q.isFetching ? 'refetching' : ''}`} aria-labelledby="wk-title">
+      <div className="card-body stack" style={{ gap: 14 }}>
+        <div className="spread" style={{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <div>
+            <h2 id="wk-title" className="eyebrow">
+              Week of {weekLabel(w.start)} · spent of weekly allowance
+            </h2>
+            <div className="hero-figure" style={{ fontSize: '2rem', marginTop: 4 }}>
+              {money(w.totalSpentCents, currency, { noCents: true })}
+              <span className="muted" style={{ fontSize: '1rem', fontWeight: 500 }}>
+                {' '}
+                / {money(w.totalAllowanceCents, currency, { noCents: true })}
+              </span>
+            </div>
+          </div>
+          <div className="small muted" style={{ textAlign: 'right' }}>
+            <div>
+              <span className="num" style={{ color: left < 0 ? 'var(--crit-600)' : 'var(--ink-900)', fontWeight: 600 }}>
+                {money(Math.abs(left), currency, { noCents: true })}
+              </span>{' '}
+              {left < 0 ? 'over' : 'left'}
+            </div>
+            <div>
+              {money(Math.abs(vsLast), currency, { noCents: true })} {vsLast > 0 ? 'more' : 'less'} than last week
+            </div>
+          </div>
+        </div>
+        <Meter valueBp={w.totalAllowanceCents ? Math.round((w.totalSpentCents / w.totalAllowanceCents) * 10_000) : 0} paceBp={paceBp} status={left < 0 ? 'over' : 'ok'} label="Weekly allowance used" />
+        <p className="xs muted">
+          Each day carries its month’s budget divided by the days in that month.
+          {w.excludedBillCategories > 0
+            ? ` ${w.excludedBillCategories} ${w.excludedBillCategories === 1 ? 'category paid by a scheduled bill is' : 'categories paid by scheduled bills are'} left out, since a weekly slice of rent means little.`
+            : ''}
+        </p>
+      </div>
+      <hr className="rule rule-green" />
+      <ul className="list budget-lines">
+        {w.lines.map((l) => {
+          const usedBp = l.allowanceCents > 0 ? Math.round((l.spentCents / l.allowanceCents) * 10_000) : 0;
+          const status = l.allowanceCents === 0 ? 'unbudgeted' : usedBp > 10_000 ? 'over' : usedBp >= 8_000 ? 'warning' : 'ok';
+          return (
+            <li key={l.categoryId} className="row" style={{ alignItems: 'flex-start' }}>
+              <span className="cat-icon">
+                <CategoryIcon name={l.categoryName} />
+              </span>
+              <div className="row-main stack-sm" style={{ gap: 6 }}>
+                <div className="spread" style={{ flexWrap: 'wrap' }}>
+                  <span style={{ fontWeight: 500 }}>{l.categoryName}</span>
+                  <span className="small num">
+                    {money(l.spentCents, currency)}
+                    {l.allowanceCents > 0 && <span className="muted"> of {money(l.allowanceCents, currency, { noCents: true })}</span>}
+                  </span>
+                </div>
+                {l.allowanceCents > 0 && <Meter valueBp={usedBp} status={status} paceBp={paceBp} label={`${l.categoryName} weekly allowance used`} />}
+                <div className="spread xs">
+                  <StatusBadge status={status} />
+                  {l.allowanceCents > 0 && (
+                    <span className="muted num">
+                      {l.allowanceCents >= l.spentCents ? `${money(l.allowanceCents - l.spentCents, currency)} left` : `${money(l.spentCents - l.allowanceCents, currency)} over`}
+                    </span>
+                  )}
+                </div>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/** Budget → Spending calendar for the selected month (session 6). */
+function CalendarCard({ month }: { month: string }) {
+  const { base, hid, currency, scope } = useHousehold();
+  const q = useQuery({
+    queryKey: ['calendar', hid, month, scope],
+    queryFn: () => api.get<{ calendar: SpendingCalendarDTO }>(`${base}/calendar?month=${month}&scope=${scope}`).then((r) => r.calendar),
+    placeholderData: (p) => p,
+  });
+  return (
+    <section className="card" aria-labelledby="cal-title">
+      <div className="card-head">
+        <h2 id="cal-title">Spending calendar</h2>
+        {q.data && <span className="small muted num">{money(q.data.totalSpendCents, currency, { noCents: true })} spent</span>}
+      </div>
+      <div className={`card-body ${q.isFetching ? 'refetching' : ''}`}>
+        {q.isLoading ? (
+          <Skeleton h={260} />
+        ) : q.isError ? (
+          <ErrorState error={q.error} onRetry={() => q.refetch()} />
+        ) : (
+          <SpendingCalendar cal={q.data!} currency={currency} today={localToday()} dayLink={(d) => `/ledger?from=${d}&to=${d}`} />
+        )}
+      </div>
     </section>
   );
 }
@@ -261,7 +451,7 @@ function Goals() {
           <Skeleton h={80} />
         </div>
       ) : (goals.data ?? []).length === 0 ? (
-        <EmptyState icon={<Target size={22} />} title="No goals yet">
+        <EmptyState art="goals" title="No goals yet">
           A down payment, a college fund, an emergency cushion — SynerPulse shows the monthly amount needed to get there.
         </EmptyState>
       ) : (
@@ -431,7 +621,7 @@ function Bills() {
           <Skeleton h={80} />
         </div>
       ) : list.length === 0 ? (
-        <EmptyState icon={<CalendarClock size={22} />} title={tab === 'bill' ? 'No bills yet' : 'No income streams yet'}>
+        <EmptyState art="calendar" title={tab === 'bill' ? 'No bills yet' : 'No income streams yet'}>
           {tab === 'bill' ? 'Rent, utilities, insurance, subscriptions — add them once and get reminders before they’re due.' : 'Paychecks and other income make the forecast work.'}
         </EmptyState>
       ) : (

@@ -4,7 +4,7 @@
  * All amounts are generated from a seeded PRNG relative to today's date; no real data is used.
  */
 import { and, eq, isNull, lte, sql } from 'drizzle-orm';
-import { addDays, addMonths, DEMO_EMAIL_DOMAIN, DEMO_PASSWORD, monthKey, startOfMonth, todayInZone, type ISODate } from '@synerpulse/shared';
+import { addDays, addMonths, allocateEvenly, DEMO_EMAIL_DOMAIN, DEMO_PASSWORD, monthKey, startOfMonth, todayInZone, type ISODate } from '@synerpulse/shared';
 
 /**
  * Default zone of the sample household: the machine's local zone, so "today" matches a developer's
@@ -26,6 +26,8 @@ import {
   recurringItems,
   rules,
   scenarios,
+  settlements,
+  transactionSplits,
   transactionComments,
   transactions,
   users,
@@ -322,6 +324,29 @@ export async function seed(db: DB, opts: SeedOptions = {}): Promise<{ householdI
       adjustments: [{ kind: 'income_change', recurringId: freelanceId, basisPoints: -3000 }],
       createdBy: u.power.id,
     });
+    // ---------------- split expenses & settle up (session 6) ----------------
+    // Power paid for the brake repair on the family card: Mary covers half. The two most recent
+    // dinners out were paid by Mary and shared three ways with Power and Luna. Power has paid Mary
+    // back part of what he owes, so the balances show both a settled and an open amount.
+    const half = allocateEvenly(618_18, 2);
+    await tx.insert(transactionSplits).values([
+      { transactionId: repair.id, householdId, paidBy: u.power.id, userId: u.power.id, shareCents: half[0]!, createdBy: u.power.id },
+      { transactionId: repair.id, householdId, paidBy: u.power.id, userId: u.mary.id, shareCents: half[1]!, createdBy: u.power.id },
+    ]);
+    const dinners = await tx
+      .select({ id: transactions.id, amountCents: transactions.amountCents })
+      .from(transactions)
+      .where(and(eq(transactions.householdId, householdId), eq(transactions.description, 'Dinner out')))
+      .orderBy(sql`${transactions.date} desc`)
+      .limit(2);
+    for (const d of dinners) {
+      const parts = allocateEvenly(Math.abs(Number(d.amountCents)), 3);
+      await tx.insert(transactionSplits).values(
+        [u.mary, u.power, u.luna].map((p, i) => ({ transactionId: d.id, householdId, paidBy: u.mary.id, userId: p.id, shareCents: parts[i]!, createdBy: u.mary.id })),
+      );
+    }
+    await tx.insert(settlements).values({ id: newId(), householdId, fromUserId: u.power.id, toUserId: u.mary.id, amountCents: 40_00, date: addDays(today, -3), note: 'For the dinners, cash', createdBy: u.power.id });
+
     // Realistic history: stamp each seeded activity event (and the comment thread) with the date of
     // the entry it describes, and the household's setup events with the opening date.
     await tx.execute(sql`update activity_events set created_at = ${`${opening}T09:00:00Z`}::timestamptz where household_id = ${householdId}`);

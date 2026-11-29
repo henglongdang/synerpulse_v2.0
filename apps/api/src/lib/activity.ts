@@ -5,7 +5,7 @@ import { newId } from './crypto';
 export interface ActivityInput {
   householdId: string;
   actorId: string | null;
-  entityType: 'transaction' | 'account' | 'budget' | 'goal' | 'recurring' | 'member' | 'household' | 'rule' | 'scenario' | 'category' | 'import' | 'comment';
+  entityType: 'transaction' | 'account' | 'budget' | 'goal' | 'recurring' | 'member' | 'household' | 'rule' | 'scenario' | 'category' | 'import' | 'comment' | 'settlement';
   entityId?: string | null;
   action: string;
   summary: string;

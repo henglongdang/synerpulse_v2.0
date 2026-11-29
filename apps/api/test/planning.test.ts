@@ -164,7 +164,7 @@ describe('sample data, dashboard and privacy controls', () => {
     expect(d.netWorth.currentCents).toBe(accountsTotal);
     expect(d.history.at(-1).netWorthCents).toBe(d.netWorth.currentCents);
     expect(d.goals.find((g: { name: string }) => g.name === 'Education fund').progressBp).toBeGreaterThan(8500);
-    expect(d.tips.some((t: { kind: string }) => t.kind === 'recurring_charge')).toBe(true); // the "Fortnite" tip
+    expect(d.tips.some((t: { kind: string }) => t.kind === 'recurring_charge')).toBe(true); // the "PixelForge Games" subscription tip
     // Power's private account never reaches Mary.
     expect(d.accountGroups.flatMap((g: { accounts: { name: string }[] }) => g.accounts).some((a: { name: string }) => a.name.includes('personal'))).toBe(false);
     const liam = client(env.app);

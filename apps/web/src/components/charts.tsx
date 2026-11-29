@@ -112,9 +112,12 @@ export function LineChart({
   markers = [],
   xTickEvery,
   tooltipExtra,
+  band,
 }: {
   labels: string[];
   series: Series[];
+  /** A shaded range between two value arrays (e.g. the forecast if irregular income runs low). Listed in the legend by the caller. */
+  band?: { low: number[]; high: number[]; color: string };
   currency: string;
   height?: number;
   ariaLabel: string;
@@ -128,7 +131,7 @@ export function LineChart({
   const m = { top: 12, right: 12, bottom: 26, left: 56 };
   const w = Math.max(0, width - m.left - m.right);
   const h = height - m.top - m.bottom;
-  const all = series.flatMap((s) => s.values).concat(refLines.map((r) => r.value));
+  const all = series.flatMap((s) => s.values).concat(refLines.map((r) => r.value), band ? [...band.low, ...band.high] : []);
   const x = useMemo(() => scalePoint<number>().domain(labels.map((_, i) => i)).range([0, w]), [labels, w]);
   const y = useMemo(() => scaleLinear().domain(niceDomain(all.length ? all : [0])).nice(4).range([h, 0]), [all.join(','), h]); // eslint-disable-line react-hooks/exhaustive-deps
   const ticks = y.ticks(4);
@@ -142,6 +145,12 @@ export function LineChart({
     .x((_, i) => x(i) ?? 0)
     .y0(() => y(Math.max(y.domain()[0], 0)))
     .y1((v) => y(v))
+    .curve(curveMonotoneX);
+
+  const bandGen = area<number>()
+    .x((_, i) => x(i) ?? 0)
+    .y0((_, i) => y(band?.low[i] ?? 0))
+    .y1((_, i) => y(band?.high[i] ?? 0))
     .curve(curveMonotoneX);
 
   const onMove = (clientX: number) => {
@@ -199,6 +208,7 @@ export function LineChart({
                 </text>
               </g>
             ))}
+            {band && <path className="chart-band" d={bandGen(band.low) ?? ''} fill={band.color} opacity={0.16} />}
             {series.map((s) => (
               <g key={s.key}>
                 {s.area && <path d={areaGen(s.values) ?? ''} fill={s.color} opacity={0.1} />}

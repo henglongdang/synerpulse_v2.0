@@ -562,3 +562,63 @@ export const activityEvents = pgTable(
   },
   (t) => [index('activity_household_idx').on(t.householdId, t.createdAt)],
 );
+
+// ---------------------------------------------------------------- split expenses & settle up (session 6)
+/**
+ * Who shares an expense. One row per participant; the payer usually has a row for their own part.
+ * Shares add up to the expense's amount (enforced by the API, which drops a split when the amount changes).
+ * Only expenses on shared accounts can be split.
+ */
+export const transactionSplits = pgTable(
+  'transaction_splits',
+  {
+    transactionId: uuid('transaction_id')
+      .notNull()
+      .references(() => transactions.id, { onDelete: 'cascade' }),
+    householdId: uuid('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    /** The member who paid the expense (the same on every row of one split). */
+    paidBy: uuid('paid_by')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    shareCents: money('share_cents').notNull(),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.transactionId, t.userId] }),
+    index('transaction_splits_household_idx').on(t.householdId),
+    check('transaction_splits_positive', sql`${t.shareCents} > 0`),
+  ],
+);
+
+/** A payment between members that settles what one owes another (outside the ledger's accounts). */
+export const settlements = pgTable(
+  'settlements',
+  {
+    id: uuid('id').primaryKey(),
+    householdId: uuid('household_id')
+      .notNull()
+      .references(() => households.id, { onDelete: 'cascade' }),
+    fromUserId: uuid('from_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    toUserId: uuid('to_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    amountCents: money('amount_cents').notNull(),
+    date: date('date', { mode: 'string' }).notNull(),
+    note: text('note'),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('settlements_household_date_idx').on(t.householdId, t.date),
+    check('settlements_positive', sql`${t.amountCents} > 0`),
+    check('settlements_distinct_people', sql`${t.fromUserId} <> ${t.toUserId}`),
+  ],
+);

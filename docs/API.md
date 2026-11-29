@@ -87,19 +87,36 @@ Base path `/api`. JSON in and out. All money values are **integer cents**. Perce
 | GET / POST `/:id/comments` `{body,mentions[]}` · DELETE `/:id/comments/:cid` | comments.create; author or admin to delete | Mentions are filtered to members; notifications follow each user's preferences. Entries on private accounts cannot mention anyone. |
 | GET / POST `/:id/attachments` (multipart `file`) · GET / DELETE `/:id/attachments/:aid` | can edit for writes | JPEG, PNG, WebP or PDF, verified by magic bytes; at most 10 per entry; downloads are `private, no-store`. |
 
+Every `TransactionDTO` also carries `isSplit` (shared between members, see below).
+
+## Split & settle (prefix `/households/:hid`, session 6)
+
+| Method & path | cap | Purpose |
+|---|---|---|
+| GET `/transactions/:id/split` | member who can see the entry | `{ split: SplitDTO \| null }`: the payer and every share. |
+| PUT `/transactions/:id/split` `{paidBy, shares:[{userId, amountCents>0}] (2–20, distinct)}` | can edit the entry | Create or replace. Expenses on **shared** accounts only. Shares must add up to the expense exactly (400 with `details.shares` otherwise); every person must be a member (404). Other participants get a notification. |
+| DELETE `/transactions/:id/split` | can edit the entry | Remove the split (204). |
+| GET `/balances` | member | `BalancesDTO`: each member's net (positive = is owed), the fewest settle-up payments, recent split expenses, recent settlements. Deleted entries and private accounts never count. |
+| POST `/settlements` `{fromUserId,toUserId,amountCents,date,note?}` | transactions.create | Record a payment between two different members (201, returns the new balances). Both get a notification. |
+| DELETE `/settlements/:id` | whoever recorded it, or an owner/admin | Remove a payment (204). |
+
+Changing an expense's amount or type removes its split (the history records `split → removed`), since the old shares no longer add up.
+
 ## Planning (prefix `/households/:hid`)
 
 | Method & path | cap | Purpose |
 |---|---|---|
 | GET `/budgets/:month` | member | `BudgetMonthDTO`: groups, then lines with spent, remaining, `usedBp`, `status` and `billCovered`. |
 | GET `/budgets/overview?months≤24` | member | Monthly income against spending. |
+| GET `/budget-week?date` | member | `WeekBudgetDTO` for the Monday–Sunday week containing `date` (default: the household's today). Each day carries its month's budget ÷ days in that month; categories paid by a scheduled bill are left out and counted in `excludedBillCategories`. |
+| GET `/calendar?month&scope` | member | `SpendingCalendarDTO`: every day's spending, income and entry count; bills and income already paid and still scheduled that month; `typicalDailySpendCents` (average of the three months before). |
 | PUT `/budgets` `{month,expectedIncomeCents,items[]}` | budgets.manage | Plan applies from `month` onward. Spending categories only. |
 | DELETE `/budgets/:month` | budgets.manage | Remove that month's plan; the previous one applies again. |
 | GET / POST `/goals` · PATCH `/goals/:id` | goals.manage for writes | Returns `progressBp`, `requiredMonthlyCents`, `projectedCompletion` and `onTrack`. |
 | GET / POST `/goals/:id/contributions` · DELETE `.../:cid` | goals.contribute / goals.manage | A withdrawal cannot exceed the amount saved. |
 | GET / POST `/recurring` · PATCH / DELETE `/recurring/:id` | recurring.manage (shared) / owner (private) | Bills and income; `minAmountCents` sets the floor for variable income. |
 | POST `/recurring/:id/pay` `{date?,amountCents?,accountId?}` · POST `/recurring/:id/skip` | recurring.markPaid | Posts a linked ledger entry and advances the schedule (skip only advances). |
-| POST `/forecast` `{horizonMonths(3\|6\|12\|24),granularity(week\|month),scope,incomeMode(expected\|conservative),adjustments[]}` | member | `ForecastResultDTO`: baseline, optional scenario, assumptions and upcoming events. Adjustment kinds: `income_change`, `expense_change`, `one_time`, `delay_bill`, `new_recurring`. |
+| POST `/forecast` `{horizonMonths(3\|6\|12\|24),granularity(week\|month),scope,incomeMode(expected\|conservative),adjustments[]}` | member | `ForecastResultDTO`: baseline, optional scenario, `lowIncome` (the shown projection again with irregular income at its minimum; null in conservative mode or when no stream has a lower minimum), assumptions and upcoming events. Adjustment kinds: `income_change`, `expense_change`, `one_time`, `delay_bill`, `new_recurring`. |
 | GET / POST `/scenarios` · PUT / DELETE `/scenarios/:id` | scenarios.manage for writes | Saved what-ifs, shared with the household. |
 | GET `/dashboard?scope&range(1M\|6M\|1Y\|ALL)` | member | `DashboardDTO`. Also triggers a throttled alert sweep. |
 | GET `/insights` | member | Smart tips, with at most two per kind. |

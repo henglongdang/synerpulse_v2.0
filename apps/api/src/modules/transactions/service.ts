@@ -21,6 +21,7 @@ import {
   rules,
   transactionRevisions,
   transactions,
+  transactionSplits,
   transactionTags,
   users,
   type TransactionSnapshot,
@@ -37,6 +38,8 @@ const updater = alias(users, 'updater');
 
 const tagsExpr = sql<string[]>`coalesce((select array_agg(tt.tag order by tt.tag) from transaction_tags tt where tt.transaction_id = "transactions"."id"), '{}')`;
 const commentCountExpr = sql<number>`(select count(*)::int from transaction_comments c where c.transaction_id = "transactions"."id")`;
+/** Literal outer-table name: Drizzle renders single-table columns unqualified (see CLAUDE.md). */
+const isSplitExpr = sql<boolean>`exists (select 1 from transaction_splits s where s.transaction_id = "transactions"."id")`;
 const attachmentCountExpr = sql<number>`(select count(*)::int from attachments a where a.transaction_id = "transactions"."id")`;
 
 const selection = {
@@ -53,6 +56,7 @@ const selection = {
   tags: tagsExpr,
   commentCount: commentCountExpr,
   attachmentCount: attachmentCountExpr,
+  isSplit: isSplitExpr,
 };
 
 type Row = {
@@ -69,6 +73,7 @@ type Row = {
   tags: string[];
   commentCount: number;
   attachmentCount: number;
+  isSplit: boolean;
 };
 
 function baseQuery(exec: Executor) {
@@ -118,6 +123,7 @@ export function toTransactionDTO(r: Row, h: HouseholdCtx, user: AuthUser): Trans
     updatedBy: r.updaterId ? { id: r.updaterId, name: r.updaterName! } : null,
     commentCount: r.commentCount,
     attachmentCount: r.attachmentCount,
+    isSplit: Boolean(r.isSplit),
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
     canEdit: canEditTxn(h, user, {
@@ -500,6 +506,12 @@ export async function updateTransaction(
     throw conflict('Someone else changed this entry while you were editing.', { current: toTransactionDTO(fresh, h, user) });
   }
   if (input.tags) await writeTags(exec, id, next.tags);
+  // A split's shares add up to the old amount; once the amount or type changes they no longer
+  // describe the expense, so the split is removed (and the change says so in the activity feed).
+  if (next.amountCents !== Number(t.amountCents) || next.type !== t.type) {
+    const removed = await exec.delete(transactionSplits).where(eq(transactionSplits.transactionId, id)).returning({ userId: transactionSplits.userId });
+    if (removed.length) changes.push({ field: 'split', from: 'split', to: 'removed (amount changed)' });
+  }
   await recordRevision(exec, id, version, action, next, changes, user.id);
   await logActivity(exec, {
     householdId: h.id,

@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-**State at session 5 (2026-11-28):** v2.0 is **live** at https://synerpulse.onrender.com (Render free plan, `DEMO_MODE=true`) and runs `0ee6464`. Every Session 4 finding is fixed and **verified on the live site** (*Session 5 → Deployed* below).
+**State at session 6 (2026-11-28):** v2.0 is **live** at https://synerpulse.onrender.com (Render free plan, `DEMO_MODE=true`). Session 6 added split expenses and settle-up, a weekly budget view, a spending calendar, budget projections, a forecast range for irregular income, life-event templates in the planner and spot illustrations (*Session 6* below). The deployed commit and its live check are recorded there.
 
 What remains, in priority order:
 
@@ -11,12 +11,47 @@ What remains, in priority order:
 3. **Product decision: future-dated entries.** Current balances and net worth include entries dated after "today", while the net-worth history up to today does not. Decide whether "current" should exclude them (show them as *scheduled*), then change the balance queries (`accounts/service.ts`, `finance/service.ts`) and the dashboard together.
 4. **Logo decision.** The wordmark reads "PULSE" (the original FamilyPulse art), while the product is SynerPulse. Ask a designer; `brand/README.md` forbids redrawing it.
 5. **Hardening, from SECURITY_AND_PRIVACY.md:** Postgres row-level security as defence in depth, email verification, optional 2FA, and a shared rate-limit store before running several instances.
-6. **Features recorded as future work** (FEATURE_IMPLEMENTATION.md ⏳): edit-approval workflow, email and push delivery, receipt OCR, PDF/Excel export, a bank aggregator behind `FinancialDataProvider`, multi-currency, dark mode.
+6. **Features recorded as future work** (FEATURE_IMPLEMENTATION.md ⏳): edit-approval workflow, email and push delivery (a weekly summary email needs SMTP first), receipt OCR, PDF/Excel export, a bank aggregator behind `FinancialDataProvider`, multi-currency, dark mode, a per-visitor demo sandbox, and cloud storage for receipts. Ideas from session 6 not built yet: a money-flow (Sankey) view, goal timelines, notes on the net-worth chart, and a product preview on the sign-in page.
 7. **Accessibility follow-up:** on narrow screens the dashboard is reordered with CSS `order` (tips before goals), so visual order differs from DOM and focus order for those cards. Consider restructuring the DOM if an audit flags it.
 
 Housekeeping the user should know about:
 - During screenshotting, a stray folder was created at `C:\c\Users\dangh\AppData\Local\Temp\claude\…\scratchpad\shots` (2 PNGs, caused by a Git Bash path conversion). Removing it was blocked by a safety check, so the user can delete `C:\c` manually.
 - `npm audit` reports moderate advisories only in dev/build tooling: drizzle-kit's bundled esbuild, and glob/minimatch via workbox-build. These are not shipped to the runtime.
+
+---
+
+## Session 6 — 2026-11-28 (new features: split & settle, weekly view, spending calendar, forecast range, illustrations)
+The three groups recommended at the end of session 5, all grounded in the paper or its evaluation.
+
+### What was built
+| Feature | Why (paper) | API | Web |
+|---|---|---|---|
+| **Split expenses & settle up** | Interviews: shared costs were settled "in a spreadsheet and WhatsApp"; the roommate and co-parent personas that single-user tools ignore | New tables `transaction_splits` and `settlements` (migration `0002`). `modules/splits`: `GET/PUT/DELETE /transactions/:id/split`, `GET /balances`, `POST/DELETE /settlements`. Balances are derived, never stored, and always sum to zero; suggestions settle largest debt → largest credit (at most n−1 payments). Only expenses on shared accounts can be split. Changing an expense's amount or type removes its split, and the history says so. Participants are notified. | Entry drawer: a **Split** tab (who paid, who shares, *Split equally* to the cent, "adds up" check). Household → **Split & settle**: who owes whom, suggested payments with *Record*, split-expense log, settle-up log. Ledger rows show a split marker. |
+| **Weekly budget view** | Evaluation: households wanted "weekly as well as monthly views" | `GET /budget-week?date`: each day carries its month's budget ÷ days in that month (exact across a month boundary). Categories paid by a scheduled bill are left out and counted. | Budget → **Month \| Week** switch with week arrows, pace tick, "more/less than last week". |
+| **Spending calendar** | "When does the money go out?" (forecasting literacy) | `GET /calendar?month&scope`: daily spending, income and entry count; bills and income paid and still scheduled; typical daily spend over the 3 months before. | Budget → **Spending calendar** heat map (`components/SpendingCalendar.tsx`): Monday first, weekly totals, bill and income dots, day details linking to `/ledger?from&to`, table view. |
+| **Budget projection** | Pre-commitment nudges | none (computed from `monthElapsedBp`) | Hatched "where this pace ends the month" segment on each budget bar, "on pace for $X", and a month-end projection under the total. |
+| **Forecast range** | Forecasting for volatile, gig-worker income | `POST /forecast` returns `lowIncome`: the shown projection again with irregular income at its stated minimum. | Planner: a shaded band on the chart, a legend swatch, tooltip line, table column and an explanation. |
+| **Life-event templates** | Progressive disclosure for forecasting novices | none (built from existing adjustment kinds) | Planner: *Lose a job for two months*, *A new baby*, *Move somewhere cheaper*, *Start a side income*. Each adds ordinary, editable changes. |
+| **Spot illustrations** | Visual polish recommended in session 5 | none | `components/illustrations.tsx`: 9 original line drawings in the brand palette, used by `<EmptyState art>` on the ledger, budget, goals, bills, notifications, planner and split screens. |
+
+Deploying: migration `0002` is additive. A live demo seeded before this session has no splits or settlements, so `ensureDemo` re-seeds it at startup (tested), and visitors see the feature at once.
+
+Demo data: the seed adds three splits (the brake repair 50/50 between Power and Mary; the two latest dinners three ways, paid by Mary) and one $40 settle-up from Power to Mary. Hand-checked balances: Power +$278.98, Luna −$70.11, Mary −$208.87 (sum 0).
+
+### Bugs found and fixed while building
+- **Calendar colour scale flattened by rent.** Scaling to the busiest day made the $2,400 rent day the only dark cell and every other day the same pale green. The top of the scale is now the larger of the 90th-percentile day and twice the median day; big days cap at the darkest shade, and the legend states the cap.
+- **Typographic quotes broke Bash heredocs** (as CLAUDE.md warns). Edits containing ’ or “ ” go through script files written with the Write tool.
+
+### Verification
+| Suite | Result |
+|---|---|
+| `packages/shared` | 41 passed |
+| `apps/api` (PGlite) | 139 passed (new `features6.test`: 10 tests for splits, balances, settlements, calendar, weekly budget, forecast range; plus a demo re-seed test) |
+| `apps/api` (`test:pg`, node-postgres) | 139 passed |
+| `apps/web` unit | 8 passed |
+| Playwright (desktop, iPhone 13, Pixel 7, iPad Mini) | 18 passed (new `features.spec`: split → Split & settle, record a settle-up, week view + calendar, life-event template + range) |
+| ESLint, `tsc`, web and API builds | clean / success |
+| Local production build in demo mode, axe on every new screen (budget month and week, planner, Split & settle, split tab, split editor) | 0 violations; no horizontal overflow on iPhone 13; no page errors |
 
 ---
 

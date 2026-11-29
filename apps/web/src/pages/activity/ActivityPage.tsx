@@ -1,5 +1,4 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Activity } from 'lucide-react';
 import type { ActivityDTO } from '@synerpulse/shared/client';
 import { api, qs } from '../../lib/api';
 import { useHousehold } from '../../lib/session';
@@ -38,7 +37,7 @@ export default function ActivityPage() {
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => q.refetch()} />
         ) : items.length === 0 ? (
-          <EmptyState icon={<Activity size={22} />} title="No activity yet">
+          <EmptyState art="activity" title="No activity yet">
             Entries, edits, comments, budget changes and member updates will appear here.
           </EmptyState>
         ) : (

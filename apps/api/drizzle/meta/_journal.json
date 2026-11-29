@@ -15,6 +15,13 @@
       "when": 1795149937273,
       "tag": "0001_household_timezone",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795924469613,
+      "tag": "0002_splits_and_settlements",
+      "breakpoints": true
     }
   ]
 }

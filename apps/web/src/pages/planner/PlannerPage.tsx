@@ -5,8 +5,8 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { AlertOctagon, CalendarClock, CheckCircle2, Info, Plus, Save, Trash2, TrendingDown, Wallet, X } from 'lucide-react';
-import { addDays, addMonths, FREQUENCIES, FREQUENCY_LABELS, type Adjustment, type ForecastResultDTO, type ScenarioDTO } from '@synerpulse/shared/client';
+import { AlertOctagon, Baby, Briefcase, CalendarClock, CheckCircle2, Info, Plus, Save, Sparkles, Trash2, TrendingDown, Truck, Wallet, X } from 'lucide-react';
+import { addDays, addMonths, FREQUENCIES, FREQUENCY_LABELS, type Adjustment, type CategoryDTO, type ForecastResultDTO, type ScenarioDTO } from '@synerpulse/shared/client';
 import { api, ApiError } from '../../lib/api';
 import { useHousehold } from '../../lib/session';
 import { useCategories, useInvalidate, useRecurring } from '../../lib/queries';
@@ -34,9 +34,65 @@ const PRESETS: { id: string; label: string; detail: string; make: (ctx: { firstB
   { id: 'new', label: 'A new monthly cost', detail: 'Daycare, a car payment, a subscription', make: ({ today }) => ({ kind: 'new_recurring', label: 'New monthly cost', amountCents: -40_000, frequency: 'monthly', startDate: addDays(today, 14) }) },
 ];
 
+/**
+ * Life-event templates (session 6): several changes at once, built from the paper's lesson that
+ * forecasting needs progressive disclosure. Each template only adds ordinary adjustments, so every
+ * number stays editable below, and changes for categories the household doesn't have are skipped.
+ */
+const LIFE_EVENTS: {
+  id: string;
+  label: string;
+  detail: string;
+  icon: typeof Baby;
+  make: (ctx: { today: string; category: (name: string) => string | null }) => Adjustment[];
+}[] = [
+  {
+    id: 'job-loss',
+    label: 'Lose a job for two months',
+    detail: 'All income stops for 8 weeks, starting in two weeks',
+    icon: Briefcase,
+    make: ({ today }) => [{ kind: 'income_change', recurringId: null, basisPoints: -10_000, startDate: addDays(today, 14), endDate: addDays(today, 14 + 56) }],
+  },
+  {
+    id: 'baby',
+    label: 'A new baby',
+    detail: 'Gear and hospital costs, more groceries, then childcare',
+    icon: Baby,
+    make: ({ today, category }) => {
+      const out: Adjustment[] = [
+        { kind: 'one_time', label: 'Baby gear and hospital', amountCents: -2_500_00, date: addMonths(today, 3) },
+        { kind: 'new_recurring', label: 'Childcare', amountCents: -1_200_00, frequency: 'monthly', startDate: addMonths(today, 6) },
+      ];
+      const groceries = category('Groceries');
+      if (groceries) out.push({ kind: 'expense_change', categoryId: groceries, basisPoints: 1500, startDate: addMonths(today, 3) });
+      return out;
+    },
+  },
+  {
+    id: 'move',
+    label: 'Move somewhere cheaper',
+    detail: 'Housing costs 20% less after a one-off moving bill',
+    icon: Truck,
+    make: ({ today, category }) => {
+      const out: Adjustment[] = [{ kind: 'one_time', label: 'Moving costs', amountCents: -2_000_00, date: addMonths(today, 2) }];
+      const housing = category('Housing');
+      if (housing) out.push({ kind: 'expense_change', categoryId: housing, basisPoints: -2000, startDate: addMonths(today, 2) });
+      return out;
+    },
+  },
+  {
+    id: 'side-income',
+    label: 'Start a side income',
+    detail: 'An extra $600 a month from next month',
+    icon: Sparkles,
+    make: ({ today }) => [{ kind: 'new_recurring', label: 'Side income', amountCents: 600_00, frequency: 'monthly', startDate: addDays(today, 30) }],
+  },
+];
+
 export default function PlannerPage() {
   const { base, hid, scope, currency, can } = useHousehold();
   const recurring = useRecurring();
+  const categories = useCategories();
   const toast = useToast();
   const invalidate = useInvalidate();
   const today = localToday();
@@ -67,6 +123,13 @@ export default function PlannerPage() {
       return;
     }
     setAdjustments((l) => [...l, a]);
+  };
+  const addLifeEvent = (e: (typeof LIFE_EVENTS)[number]) => {
+    const cats: CategoryDTO[] = categories.data ?? [];
+    const category = (name: string) => cats.find((c) => c.name === name && !c.archived)?.id ?? null;
+    const added = e.make({ today, category });
+    setAdjustments((l) => [...l, ...added].slice(0, 20));
+    toast.success(`Added “${e.label}”: ${added.length} change${added.length === 1 ? '' : 's'} you can fine-tune below.`);
   };
   const loadScenario = (s: ScenarioDTO) => {
     setLoaded(s);
@@ -121,6 +184,27 @@ export default function PlannerPage() {
               {adjustments.map((a, i) => (
                 <AdjustmentEditor key={i} a={a} onChange={(n) => update(i, n)} onRemove={() => remove(i)} />
               ))}
+              <p className="eyebrow" style={{ margin: 0 }}>
+                Life events
+              </p>
+              <div className="template-grid">
+                {LIFE_EVENTS.map((e) => (
+                  <button key={e.id} type="button" className="template" onClick={() => addLifeEvent(e)}>
+                    <span className="template-icon" aria-hidden>
+                      <e.icon size={18} />
+                    </span>
+                    <span>
+                      <strong className="small">{e.label}</strong>
+                      <span className="xs muted" style={{ display: 'block' }}>
+                        {e.detail}
+                      </span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+              <p className="eyebrow" style={{ margin: 0 }}>
+                Single changes
+              </p>
               <div className="preset-grid">
                 {PRESETS.map((p) => (
                   <button key={p.id} type="button" className="preset" onClick={() => addPreset(p)}>
@@ -199,8 +283,11 @@ function Results({ f, currency, refetching, hasScenario }: { f: ForecastResultDT
   const scenarioDef = s ? deficitIdx(s) : -1;
   const baseDef = deficitIdx(f.baseline);
   const endDiff = s ? s.endBalanceCents - f.baseline.endBalanceCents : 0;
+  // Range: the same projection if irregular income comes in at its stated minimum.
+  const low = f.lowIncome;
+  const band = low ? { low: low.periods.map((p) => p.minBalanceCents), high: shown.periods.map((p) => p.minBalanceCents), color: 'var(--viz-projection)' } : undefined;
   const series = [
-    { key: 'base', label: hasScenario ? 'As things are' : 'Projected balance', color: 'var(--viz-income)', values: f.baseline.periods.map((p) => p.minBalanceCents), area: !s },
+    { key: 'base', label: hasScenario ? 'As things are' : 'Projected balance', color: 'var(--viz-income)', values: f.baseline.periods.map((p) => p.minBalanceCents), area: !s && !band },
     ...(s ? [{ key: 'scn', label: 'With your changes', color: 'var(--viz-projection)', values: s.periods.map((p) => p.minBalanceCents), dashed: true }] : []),
   ];
   return (
@@ -267,9 +354,19 @@ function Results({ f, currency, refetching, hasScenario }: { f: ForecastResultDT
               </div>
             </div>
           )}
+          {low && (
+            <p className="xs muted" style={{ margin: 0 }}>
+              The shaded band shows the range: from your expected income down to each irregular stream&rsquo;s stated minimum. If income runs low, the lowest point is {money(low.lowestBalanceCents, currency, { noCents: true })} around {shortDate(low.lowestBalanceDate)}.
+            </p>
+          )}
           <div className="spread" style={{ flexWrap: 'wrap' }}>
             <h3 style={{ fontSize: 'var(--text-base)' }}>Lowest balance each {f.granularity}</h3>
-            <Legend items={series.map((x) => ({ label: x.label, color: x.color, kind: x.dashed ? 'dashed' : 'line' }))} />
+            <Legend
+              items={[
+                ...series.map((x) => ({ label: x.label, color: x.color, kind: x.dashed ? ('dashed' as const) : ('line' as const) })),
+                ...(band ? [{ label: 'Range if irregular income runs low', color: 'rgba(48, 72, 253, 0.22)', kind: 'swatch' as const }] : []),
+              ]}
+            />
           </div>
           <LineChart
             labels={labels}
@@ -277,6 +374,7 @@ function Results({ f, currency, refetching, hasScenario }: { f: ForecastResultDT
             currency={currency}
             height={260}
             ariaLabel={`Projected lowest cash balance per ${f.granularity} over ${f.horizonMonths} months`}
+            band={band}
             refLines={[
               { value: 0, label: 'Zero', color: 'var(--crit-500)' },
               ...(f.safetyBufferCents > 0 ? [{ value: f.safetyBufferCents, label: 'Safety buffer', color: 'var(--warn-500)' }] : []),
@@ -285,12 +383,13 @@ function Results({ f, currency, refetching, hasScenario }: { f: ForecastResultDT
             tooltipExtra={(i) => (
               <div className="xs muted" style={{ marginTop: 4 }}>
                 In {money(shown.periods[i].inflowCents, currency, { noCents: true })} · out {money(shown.periods[i].outflowCents, currency, { noCents: true })} · ends at {money(shown.periods[i].endBalanceCents, currency, { noCents: true })}
+                {low?.periods[i] && <div>If irregular income runs low: lowest {money(low.periods[i].minBalanceCents, currency, { noCents: true })}</div>}
               </div>
             )}
           />
           <TableView
             caption="Forecast by period"
-            columns={['Period', 'Money in', 'Money out', 'Lowest balance', 'Ending balance', ...(s ? ['Ending (with changes)'] : [])]}
+            columns={['Period', 'Money in', 'Money out', 'Lowest balance', 'Ending balance', ...(s ? ['Ending (with changes)'] : []), ...(low ? ['Lowest if income runs low'] : [])]}
             rows={f.baseline.periods.map((p, i) => [
               p.label,
               money(p.inflowCents, currency, { noCents: true }),
@@ -298,6 +397,7 @@ function Results({ f, currency, refetching, hasScenario }: { f: ForecastResultDT
               money(p.minBalanceCents, currency, { noCents: true }),
               money(p.endBalanceCents, currency, { noCents: true }),
               ...(s ? [money(s.periods[i]?.endBalanceCents ?? 0, currency, { noCents: true })] : []),
+              ...(low ? [money(low.periods[i]?.minBalanceCents ?? 0, currency, { noCents: true })] : []),
             ])}
           />
         </div>
@@ -360,7 +460,7 @@ function Results({ f, currency, refetching, hasScenario }: { f: ForecastResultDT
           <h2 id="ev-title">Coming up</h2>
         </div>
         {f.upcomingEvents.length === 0 ? (
-          <EmptyState icon={<CalendarClock size={22} />} title="Nothing scheduled">
+          <EmptyState art="forecast" title="Nothing scheduled">
             Add recurring income and bills to see them here.
           </EmptyState>
         ) : (
