@@ -2,7 +2,7 @@
 
 ## Next session: start here
 
-**State at session 6 (2026-11-28):** v2.0 is **live** at https://synerpulse.onrender.com (Render free plan, `DEMO_MODE=true`). Session 6 added split expenses and settle-up, a weekly budget view, a spending calendar, budget projections, a forecast range for irregular income, life-event templates in the planner and spot illustrations (*Session 6* below). The deployed commit and its live check are recorded there.
+**State at session 7 (2026-11-28):** the sample household now uses invented names (*Session 7*). **Session 6:** v2.0 is **live** at https://synerpulse.onrender.com (Render free plan, `DEMO_MODE=true`). Session 6 added split expenses and settle-up, a weekly budget view, a spending calendar, budget projections, a forecast range for irregular income, life-event templates in the planner and spot illustrations (*Session 6* below). The deployed commit and its live check are recorded there.
 
 What remains, in priority order:
 
@@ -20,7 +20,27 @@ Housekeeping the user should know about:
 
 ---
 
-## Session 6 — 2026-11-28 (new features: split & settle, weekly view, spending calendar, forecast range, illustrations)
+## Session 7 — 2026-11-28 (invented names for the sample data)
+The sample household used real-world names: the people were Mary Okafor, Power Lin, and Luna and Liam Okafor-Lin. Some institutions and merchants were real businesses or stock example names ("Northwind" is Microsoft's classic sample company; Harbor Credit Union, FreshMart and Brightline are real businesses). Everything was renamed to invented names.
+
+| Role | Now | Sign-in |
+|---|---|---|
+| Owner (parent) | Merriwyn Fenwhistle | `merriwyn@sample.synerpulse.test` |
+| Admin (partner) | Pellan Sorrelind | `pellan@sample.synerpulse.test` |
+| Contributor (teen, Groceries and Dining out only) | Lunetta Fenwhistle-Sorrelind | `lunetta@sample.synerpulse.test` |
+| Viewer (child) | Lirien Fenwhistle-Sorrelind | `lirien@sample.synerpulse.test` |
+
+- **Household:** *Fenwhistle-Sorrelind Household* (`SAMPLE_HOUSEHOLD_NAME` in `seed.ts`). The password is unchanged.
+- **Institutions:** Saltmarsh Credit Union, Larkspire Card, Tallowbrook Brokerage, Fernlight Bank, Cinderlane Auto.
+- **Merchants:** Greenhollow Market, Tumblecorn Co-op, Brightbarrow Mart, Marigold Hearth, Noodlewick 88, Pebblecove Pizza, Taqueria Solvane, Bluewren Café, Northmere Fuel. Clients: Ottergate Design Co., Glimmerfield Media, Quillstone Labs.
+- **Earlier log entries** were updated to the new names, so the log doesn't keep the old ones. `Prompt.md` (the original brief) is unchanged.
+- **Deploying:** `ensureDemo` re-seeds a demo whose household name differs from `SAMPLE_HOUSEHOLD_NAME`, so the live demo switches at the next start, not at the next daily reset (tested). Visitors can't rename the demo household, so they can't trigger this.
+- **Verification:**
+  - API: 140 tests pass on both PGlite and node-postgres.
+  - Web unit tests: 8 pass (the initials test now expects "MF").
+  - Playwright: 18 pass.
+
+ (new features: split & settle, weekly view, spending calendar, forecast range, illustrations)
 The three groups recommended at the end of session 5, all grounded in the paper or its evaluation.
 
 ### What was built
@@ -36,7 +56,7 @@ The three groups recommended at the end of session 5, all grounded in the paper 
 
 Deploying: migration `0002` is additive. A live demo seeded before this session has no splits or settlements, so `ensureDemo` re-seeds it at startup (tested), and visitors see the feature at once.
 
-Demo data: the seed adds three splits (the brake repair 50/50 between Power and Mary; the two latest dinners three ways, paid by Mary) and one $40 settle-up from Power to Mary. Hand-checked balances: Power +$278.98, Luna −$70.11, Mary −$208.87 (sum 0).
+Demo data: the seed adds three splits (the brake repair 50/50 between Pellan and Merriwyn; the two latest dinners three ways, paid by Merriwyn) and one $40 settle-up from Pellan to Merriwyn. Hand-checked balances: Pellan +$278.98, Lunetta −$70.11, Merriwyn −$208.87 (sum 0).
 
 ### Bugs found and fixed while building
 - **Calendar colour scale flattened by rent.** Scaling to the busiest day made the $2,400 rent day the only dark cell and every other day the same pale green. The top of the scale is now the larger of the 90th-percentile day and twice the median day; big days cap at the darkest shade, and the legend states the cap.
@@ -56,7 +76,7 @@ Demo data: the seed adds three splits (the brake repair 50/50 between Power and 
 ### Deployed
 - `ea8930e` pushed; Render auto-deployed it (new bundle live at 04:18 UTC). At startup the old demo had no splits, so it was re-seeded with the sample splits.
 - **Live check:** the 17 session-5 checks all pass, plus 11 session-6 checks:
-  - Balances: 3 sample splits and 1 settlement, summing to zero; suggestions Mary→Power $208.87 and Luna→Power $70.11.
+  - Balances: 3 sample splits and 1 settlement, summing to zero; suggestions Merriwyn→Pellan $208.87 and Lunetta→Pellan $70.11.
   - Calendar: 30 days and 8 bills. Weekly budget: lines present, bill categories left out. Forecast: `lowIncome` present.
   - axe: no violations on Budget, Planner and Split & settle. No page errors.
 - **Portfolio:** the SynerPulse 2.0 section on henglongdang.github.io/home/research-finance.html now covers these features (commit `196b130` in `home`).
@@ -78,7 +98,7 @@ Every bug and improvement from Session 4 is fixed in code, except the logo decis
 | S4-7 | `TRUST_PROXY` now accepts a hop count or `cloudflare`: hop 0 (Render's load balancer) plus any Cloudflare edge range (Node's `net.BlockList`, no new dependency), which resolves to the real visitor. Forged entries sit to the left of the visitor's address and are never reached. The login limiter counts **failed** attempts only, and the public demo account is exempt in demo mode. `render.yaml` sets `TRUST_PROXY=cloudflare`. | `lib/proxy.ts`, `lib/rateLimit.ts`, `app.ts` | `proxy.test`, `ratelimit.test` (15 demo sign-ins in a row; wrong demo passwords don't lock it; real accounts still lock) |
 | S4-8 | `--good-600` is `#187a39` (4.76:1 on badges, was 4.46:1). | `tokens.css` | axe |
 | S4-9 | Links inside running text are underlined. | `base.css` | axe, e2e |
-| S4-10 | The household switcher is named by its visible text (plus a hidden "Switch household:" prefix). The avatar button is "MO, account menu". | `AppShell.tsx` | axe |
+| S4-10 | The household switcher is named by its visible text (plus a hidden "Switch household:" prefix). The avatar button is "MF, account menu". | `AppShell.tsx` | axe |
 | S4-11 | The sign-in pages have a `<main>`, and the demo notice is a labelled region. | `AuthPages.tsx`, `AppShell.tsx` | axe, e2e |
 | S4-12 | Card-header links, action-row links, `<summary>` and `.link-btn` are at least 24 px tall. | `components.css` | audit (no targets < 24 px) |
 | S4-14 | Opening the app without a connection shows *You're offline*. It explains that financial data is never stored on the device, counts the entries waiting to sync, and reloads itself on `online`. The user guide was reworded. | `components/OfflineStart.tsx`, `App.tsx`, `USER_GUIDE.md` | e2e `public.spec` |
@@ -218,7 +238,7 @@ Two demo sign-ins were used. Nothing else was written to the live site, and the 
 |---|---|---|---|
 | S4-8 | Medium | **`.badge-good` contrast is 4.46:1** (needs 4.5:1): `#1a7f3c` on `#e3f5e8` at 12 px. Seen on Budget (7 badges) and Settings ("This device", "Available"). | In `tokens.css:36`, darken `--good-600` slightly: `#187a39` gives 4.76:1 on the badge and 5.41:1 on white. Check the charts that use the token. |
 | S4-9 | Medium | **Inline links are distinguishable by colour only** (`link-in-text-block`): `#3048fd` vs the muted text `#56685d` is 1.01:1 in luminance, with no underline. Seen on "Create an account" (sign-in page) and "Settings" (notifications page). | In `base.css:51`, underline links inside running text (for example `p a, .small a { text-decoration: underline }`). Nav and button-style links can stay as they are. |
-| S4-10 | Low | **Accessible name doesn't contain the visible text** (`label-content-name-mismatch`, WCAG 2.5.3). The household switch (`AppShell.tsx:123`, `aria-label="Household: …"`) shows "Owner · 4 members" too, and the avatar button is labelled "Account menu" while showing "MO". Speech-input users who say what they see won't hit them. | Drop the `aria-label` on the switch and let its content name it, or start the label with the visible text. For the avatar, use `aria-label="Account menu, Mary Okafor"` and hide the initials with `aria-hidden`. |
+| S4-10 | Low | **Accessible name doesn't contain the visible text** (`label-content-name-mismatch`, WCAG 2.5.3). The household switch (`AppShell.tsx:123`, `aria-label="Household: …"`) shows "Owner · 4 members" too, and the avatar button is labelled "Account menu" while showing "MF". Speech-input users who say what they see won't hit them. | Drop the `aria-label` on the switch and let its content name it, or start the label with the visible text. For the avatar, use `aria-label="Account menu, Merriwyn Fenwhistle"` and hide the initials with `aria-hidden`. |
 | S4-11 | Low | **Landmarks** (best practice): the sign-in and register pages have no `<main>` (`AuthLayout`), and the demo `.sample-bar` sits outside every landmark. | Wrap the form column of `AuthLayout` in `<main>`, and move the sample bar into the `<header>`, or give it `role="region"` with a label. |
 | S4-12 | Low | **Small tap targets on mobile** (WCAG 2.2 *Target size, minimum*, 2.5.8). On the iPhone 13 dashboard, "Details", "Open planner", "All goals", "Manage", "All bills" and each tip's "Review" are 20 px tall, and "Review" sits right beside "How we worked this out". | Give `.link-btn` and card-header links `min-height: 24px` (44 px is better on touch) and add spacing between the two tip actions. |
 

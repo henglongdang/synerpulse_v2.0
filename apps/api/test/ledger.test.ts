@@ -12,7 +12,7 @@ const entry = (patch: object = {}) => ({
   amountCents: 2599,
   date: '2026-02-10',
   description: 'Groceries',
-  merchant: 'Corner Co-op',
+  merchant: 'Tumblecorn Co-op',
   categoryId: ctx.cat('Groceries'),
   tags: ['weekly'],
   ...patch,

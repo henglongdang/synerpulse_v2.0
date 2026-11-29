@@ -68,4 +68,4 @@ users ─< notifications (→ household?)
 - `0000_init.sql`: the full schema above.
 - `0001_household_timezone.sql`: adds `households.timezone` (default `UTC`; additive and safe).
 - `0002_splits_and_settlements.sql`: adds `transaction_splits` and `settlements` (new tables only; additive and safe).
-- `npm run db:seed` loads **one fictional household** ("Okafor-Lin Household", `is_sample = true`) with six months of generated activity. It refuses to run against a production database unless `--allow-production` is passed. `npm run db:reset` wipes the development database (PGlite directory, or `drop schema` with `--yes` on Postgres; disabled in production).
+- `npm run db:seed` loads **one fictional household** ("Fenwhistle-Sorrelind Household", `is_sample = true`) with six months of generated activity. It refuses to run against a production database unless `--allow-production` is passed. `npm run db:reset` wipes the development database (PGlite directory, or `drop schema` with `--yes` on Postgres; disabled in production).

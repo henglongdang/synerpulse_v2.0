@@ -2,7 +2,7 @@ import { eq, inArray, like, sql } from 'drizzle-orm';
 import { DEMO_EMAIL_DOMAIN } from '@synerpulse/shared';
 import type { DB } from '../../db/client';
 import { accounts, households, settlements, transactionSplits, users } from '../../db/schema';
-import { seed } from '../../db/seed';
+import { SAMPLE_HOUSEHOLD_NAME, seed } from '../../db/seed';
 import { deps } from '../../lib/deps';
 import { logger } from '../../lib/logger';
 
@@ -31,7 +31,7 @@ export async function resetDemo(db: DB, timezone: string = deps().config.demoTim
  */
 export async function ensureDemo(db: DB, maxAgeHours: number, now = new Date(), timezone: string = deps().config.demoTimezone): Promise<'created' | 'reset' | 'fresh'> {
   const [existing] = await db
-    .select({ id: households.id, createdAt: households.createdAt, timezone: households.timezone })
+    .select({ id: households.id, name: households.name, createdAt: households.createdAt, timezone: households.timezone })
     .from(households)
     .where(eq(households.isSample, true))
     .limit(1);
@@ -45,8 +45,10 @@ export async function ensureDemo(db: DB, maxAgeHours: number, now = new Date(), 
   const [splitCount] = await db.select({ n: sql<number>`count(*)::int` }).from(transactionSplits).where(eq(transactionSplits.householdId, existing.id));
   const [settlementCount] = await db.select({ n: sql<number>`count(*)::int` }).from(settlements).where(eq(settlements.householdId, existing.id));
   const predatesSplits = (splitCount?.n ?? 0) === 0 && (settlementCount?.n ?? 0) === 0;
+  // A demo seeded with older sample names (renamed in session 7) is replaced at once too.
+  const outdatedNames = existing.name !== SAMPLE_HOUSEHOLD_NAME;
   // A changed DEMO_TIMEZONE takes effect at once instead of at the next scheduled reset.
-  if (expired || existing.timezone !== timezone || predatesSplits) {
+  if (expired || existing.timezone !== timezone || predatesSplits || outdatedNames) {
     await resetDemo(db, timezone);
     return 'reset';
   }

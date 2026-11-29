@@ -2,11 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import request from 'supertest';
 import { client, createTestEnv, registerUser, type Client, type TestEnv } from './helpers';
 import { ensureDemo, resetDemo } from '../src/modules/demo/service';
-import { SAMPLE_PASSWORD, SAMPLE_USERS } from '../src/db/seed';
-import { settlements, transactionSplits } from '../src/db/schema';
+import { eq } from 'drizzle-orm';
+import { SAMPLE_HOUSEHOLD_NAME, SAMPLE_PASSWORD, SAMPLE_USERS } from '../src/db/seed';
+import { households, settlements, transactionSplits } from '../src/db/schema';
 
 let env: TestEnv;
-let mary: Client;
+let merriwyn: Client;
 let hid: string;
 
 async function signInMary() {
@@ -19,15 +20,15 @@ async function signInMary() {
 beforeAll(async () => {
   env = await createTestEnv();
   await resetDemo(env.database.db);
-  mary = await signInMary();
-  hid = (await mary.get('/api/auth/me')).body.households[0].id;
+  merriwyn = await signInMary();
+  hid = (await merriwyn.get('/api/auth/me')).body.households[0].id;
 });
 afterAll(() => env.close());
 
 describe('public demo accounts', () => {
   it('can explore and edit the demo household’s finances', async () => {
-    const accounts = (await mary.get(`/api/households/${hid}/accounts`)).body.accounts;
-    const res = await mary.post(`/api/households/${hid}/transactions`, {
+    const accounts = (await merriwyn.get(`/api/households/${hid}/accounts`)).body.accounts;
+    const res = await merriwyn.post(`/api/households/${hid}/transactions`, {
       accountId: accounts[0].id,
       type: 'expense',
       amountCents: 1234,
@@ -41,22 +42,22 @@ describe('public demo accounts', () => {
     ['change the password', (c: Client) => c.post('/api/auth/password/change', { currentPassword: SAMPLE_PASSWORD, newPassword: 'hijacked-password' })],
     ['rename the profile', (c: Client) => c.patch('/api/auth/me', { name: 'Hijacked' })],
     ['delete the account', (c: Client) => c.delete('/api/me', { password: SAMPLE_PASSWORD })],
-    ['delete the household', (c: Client) => c.delete(`/api/households/${hid}`, { confirmName: 'Okafor-Lin Household' })],
+    ['delete the household', (c: Client) => c.delete(`/api/households/${hid}`, { confirmName: 'Fenwhistle-Sorrelind Household' })],
     ['rename the household', (c: Client) => c.patch(`/api/households/${hid}`, { name: 'Hijacked' })],
     ['invite outsiders', (c: Client) => c.post(`/api/households/${hid}/invitations`, { role: 'viewer' })],
     ['create another household', (c: Client) => c.post('/api/households', { name: 'Elsewhere' })],
   ])('cannot %s (403 demo_locked)', async (_what, act) => {
-    const res = await act(mary);
+    const res = await act(merriwyn);
     expect(res.status).toBe(403);
     expect(res.body.error.code).toBe('demo_locked');
   });
 
   it('cannot sign other visitors out or remove members', async () => {
-    const sessions = (await mary.get('/api/auth/sessions')).body.sessions;
-    expect((await mary.delete(`/api/auth/sessions/${sessions[0].id}`)).status).toBe(403);
-    const members = (await mary.get(`/api/households/${hid}/members`)).body.members;
-    const power = members.find((m: { email: string }) => m.email === SAMPLE_USERS[1].email);
-    expect((await mary.delete(`/api/households/${hid}/members/${power.userId}`)).status).toBe(403);
+    const sessions = (await merriwyn.get('/api/auth/sessions')).body.sessions;
+    expect((await merriwyn.delete(`/api/auth/sessions/${sessions[0].id}`)).status).toBe(403);
+    const members = (await merriwyn.get(`/api/households/${hid}/members`)).body.members;
+    const pellan = members.find((m: { email: string }) => m.email === SAMPLE_USERS[1].email);
+    expect((await merriwyn.delete(`/api/households/${hid}/members/${pellan.userId}`)).status).toBe(403);
   });
 
   it('never emails password-reset links for demo accounts', async () => {
@@ -73,9 +74,9 @@ describe('public demo accounts', () => {
   });
 
   it('reset restores the original sample and signs visitors out', async () => {
-    expect((await mary.get(`/api/households/${hid}/transactions?q=Visitor`)).body.total).toBe(1);
+    expect((await merriwyn.get(`/api/households/${hid}/transactions?q=Visitor`)).body.total).toBe(1);
     await resetDemo(env.database.db);
-    expect((await mary.get('/api/auth/me')).status).toBe(401);
+    expect((await merriwyn.get('/api/auth/me')).status).toBe(401);
     const fresh = await signInMary();
     const newHid = (await fresh.get('/api/auth/me')).body.households[0].id;
     expect((await fresh.get(`/api/households/${newHid}/transactions?q=Visitor`)).body.total).toBe(0);
@@ -124,6 +125,14 @@ describe('public demo accounts', () => {
     await env.database.db.delete(settlements);
     expect(await ensureDemo(env.database.db, 24, new Date(), 'America/Los_Angeles')).toBe('reset');
     expect(await ensureDemo(env.database.db, 24, new Date(), 'America/Los_Angeles')).toBe('fresh');
+  });
+
+  it('re-seeds a demo that still carries older sample names', async () => {
+    await resetDemo(env.database.db, 'America/Los_Angeles');
+    await env.database.db.update(households).set({ name: 'Okafor-Lin Household' }).where(eq(households.isSample, true));
+    expect(await ensureDemo(env.database.db, 24, new Date(), 'America/Los_Angeles')).toBe('reset');
+    const [h] = await env.database.db.select({ name: households.name }).from(households).where(eq(households.isSample, true));
+    expect(h!.name).toBe(SAMPLE_HOUSEHOLD_NAME);
   });
 
   it('exposes the demo login only when demo mode is on', async () => {

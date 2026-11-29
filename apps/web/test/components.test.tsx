@@ -92,7 +92,7 @@ describe('helpers', () => {
   it('formats days and initials', () => {
     expect(dayLabel('2026-11-19', '2026-11-19')).toBe('Today');
     expect(dayLabel('2026-11-18', '2026-11-19')).toBe('Yesterday');
-    expect(initials('Mary Okafor')).toBe('MO');
+    expect(initials('Merriwyn Fenwhistle')).toBe('MF');
     expect(moneyShort(1_250_000)).toBe('$12.5K');
     expect(moneyShort(99_900)).toBe('$999');
   });

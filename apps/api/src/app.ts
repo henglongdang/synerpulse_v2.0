@@ -90,7 +90,7 @@ export function createApp() {
   api.get('/integrations', requireAuth, (_req, res) => res.json({ providers: providerStatuses() }));
   // Public demo availability (the demo credentials are intentionally public, and only these are exposed).
   api.get('/demo', (_req, res) =>
-    res.json(config.demoMode ? { enabled: true, email: `mary@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD, resetHours: config.demoResetHours } : { enabled: false }),
+    res.json(config.demoMode ? { enabled: true, email: `merriwyn@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD, resetHours: config.demoResetHours } : { enabled: false }),
   );
   // Public server facts the sign-in pages need. In development the console transport is the intended email channel.
   api.get('/meta', (_req, res) => res.json({ emailDelivery: !config.isProd || deps().email.transport === 'smtp' }));

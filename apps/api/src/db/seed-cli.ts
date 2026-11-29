@@ -20,7 +20,7 @@ if (await sampleExists(database.db)) {
   const started = Date.now();
   const { householdId } = await seed(database.db);
   await sweepHousehold(householdId, true);
-  console.log(`\nSeeded the fictional "Okafor-Lin Household" in ${((Date.now() - started) / 1000).toFixed(1)}s.`);
+  console.log(`\nSeeded the fictional "Fenwhistle-Sorrelind Household" in ${((Date.now() - started) / 1000).toFixed(1)}s.`);
   console.log('Sample sign-ins (development only — all data is fictional):');
   for (const u of SAMPLE_USERS) console.log(`  ${u.role.padEnd(11)} ${u.email}`);
   console.log(`  password    ${SAMPLE_PASSWORD}\n`);

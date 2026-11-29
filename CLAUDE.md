@@ -14,7 +14,7 @@ Full-stack implementation of the HCII 2025 paper *Revolutionizing Household Fina
 - `HCII 2025 International Paper/`: research source material. Read-only. **The paper PDFs and the signed license form are git-ignored** (publisher copyright; the repo is public), so cite DOI 10.1007/978-3-032-13164-5_2. The slides and wireframes are committed.
 
 ## Commands (run from the repo root)
-- `npm run dev`: blank install (DB `apps/api/data/pglite`). `npm run demo`: separate DB `apps/api/data/demo` with the fictional sample household (`mary@sample.synerpulse.test` / `synerpulse-demo`); `demo:reset` re-seeds it. Both serve API :4000 and web :5173 (`scripts/dev.mjs`).
+- `npm run dev`: blank install (DB `apps/api/data/pglite`). `npm run demo`: separate DB `apps/api/data/demo` with the fictional sample household (`merriwyn@sample.synerpulse.test` / `synerpulse-demo`); `demo:reset` re-seeds it. Both serve API :4000 and web :5173 (`scripts/dev.mjs`).
 - Tests: `npm test` (shared + api + web unit), `npm run test:pg` (API suite through the production node-postgres driver), `npm run test:e2e` (Playwright starts its own isolated API :4100 and web :5174)
 - `npm run lint`, `npm run typecheck`, `npm run db:reset` (dev only)
 - Public demo (`DEMO_MODE=true`, set in `render.yaml`): `modules/demo/service.ts` seeds and resets the sample household by age; `forbidDemo` locks demo accounts. Hosting: Render blueprint (`render.yaml`) via the README button.

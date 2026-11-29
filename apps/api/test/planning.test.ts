@@ -155,21 +155,21 @@ describe('sample data, dashboard and privacy controls', () => {
   it('seeds a coherent fictional household whose dashboard figures reconcile', async () => {
     const { householdId } = await seed(env.database.db); // seeds "today" in the sample household's own time zone
     await sweepHousehold(householdId, true);
-    const mary = client(env.app);
-    expect((await mary.post('/api/auth/login', { email: SAMPLE_USERS[0].email, password: SAMPLE_PASSWORD })).status).toBe(200);
-    const me = (await mary.get('/api/auth/me')).body;
-    expect(me.households[0]).toMatchObject({ name: 'Okafor-Lin Household', isSample: true, role: 'owner', memberCount: 4 });
-    const d = (await mary.get(`/api/households/${householdId}/dashboard?range=6M`)).body;
+    const merriwyn = client(env.app);
+    expect((await merriwyn.post('/api/auth/login', { email: SAMPLE_USERS[0].email, password: SAMPLE_PASSWORD })).status).toBe(200);
+    const me = (await merriwyn.get('/api/auth/me')).body;
+    expect(me.households[0]).toMatchObject({ name: 'Fenwhistle-Sorrelind Household', isSample: true, role: 'owner', memberCount: 4 });
+    const d = (await merriwyn.get(`/api/households/${householdId}/dashboard?range=6M`)).body;
     const accountsTotal = d.accountGroups.reduce((s: number, g: { totalCents: number }) => s + g.totalCents, 0);
     expect(d.netWorth.currentCents).toBe(accountsTotal);
     expect(d.history.at(-1).netWorthCents).toBe(d.netWorth.currentCents);
     expect(d.goals.find((g: { name: string }) => g.name === 'Education fund').progressBp).toBeGreaterThan(8500);
     expect(d.tips.some((t: { kind: string }) => t.kind === 'recurring_charge')).toBe(true); // the "PixelForge Games" subscription tip
-    // Power's private account never reaches Mary.
+    // Pellan's private account never reaches Merriwyn.
     expect(d.accountGroups.flatMap((g: { accounts: { name: string }[] }) => g.accounts).some((a: { name: string }) => a.name.includes('personal'))).toBe(false);
-    const liam = client(env.app);
-    await liam.post('/api/auth/login', { email: SAMPLE_USERS[3].email, password: SAMPLE_PASSWORD });
-    expect((await liam.post(`/api/households/${householdId}/transactions`, {})).status).toBe(403);
+    const lirien = client(env.app);
+    await lirien.post('/api/auth/login', { email: SAMPLE_USERS[3].email, password: SAMPLE_PASSWORD });
+    expect((await lirien.post(`/api/households/${householdId}/transactions`, {})).status).toBe(403);
   });
 
   it('exports the user’s data and deletes the account', async () => {

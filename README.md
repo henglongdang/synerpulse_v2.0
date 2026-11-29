@@ -37,10 +37,10 @@ Demo sign-ins (fictional names and figures):
 
 | Role | Email | Password |
 |---|---|---|
-| Owner | mary@sample.synerpulse.test | synerpulse-demo |
-| Admin | power@sample.synerpulse.test | synerpulse-demo |
-| Contributor (Groceries & Dining out only) | luna@sample.synerpulse.test | synerpulse-demo |
-| Viewer | liam@sample.synerpulse.test | synerpulse-demo |
+| Owner | merriwyn@sample.synerpulse.test | synerpulse-demo |
+| Admin | pellan@sample.synerpulse.test | synerpulse-demo |
+| Contributor (Groceries & Dining out only) | lunetta@sample.synerpulse.test | synerpulse-demo |
+| Viewer | lirien@sample.synerpulse.test | synerpulse-demo |
 
 In development, password-reset and invitation emails are printed to the API console instead of being sent.
 

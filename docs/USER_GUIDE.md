@@ -31,7 +31,7 @@ Joining someone else's household? Open the invitation link they sent you, then c
 - **Add an entry:** choose Spending, Income or Transfer, then enter the amount, date, description, account and category. Tags (for example `school, freelance`) help with searching and automation.
 - **Find entries:** search by description, merchant or notes; filter by account, category, type or dates; sort by date or amount; export what you see as CSV.
 - **Open an entry** to see who logged it, its notes and receipts, and three tabs:
-  - **Comments:** ask questions or add context. Tap a name (for example *@Mary*) to mention someone; they'll get a notification.
+  - **Comments:** ask questions or add context. Tap a name (for example *@Merriwyn*) to mention someone; they'll get a notification.
   - **History:** every change, who made it, and when. Tap *Restore* to go back to an earlier version.
   - **Receipts:** attach a photo or PDF (up to 5 MB). On a phone this can open the camera.
 - **Edit or delete:** deleted entries can be undone immediately and stay in the history. If someone else changed an entry while you were editing it, SynerPulse shows both versions and lets you choose.

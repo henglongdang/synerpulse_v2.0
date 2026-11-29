@@ -60,13 +60,13 @@ describe('rate limiting with the public demo on', () => {
 
   it('lets many visitors on one network open the demo (15 sign-ins in a row)', async () => {
     const statuses: number[] = [];
-    for (let i = 0; i < 15; i++) statuses.push((await post('/api/auth/login', { email: `mary@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD })).status);
+    for (let i = 0; i < 15; i++) statuses.push((await post('/api/auth/login', { email: `merriwyn@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD })).status);
     expect(statuses.every((s) => s === 200)).toBe(true);
   });
 
   it('does not let wrong demo passwords lock the demo either', async () => {
     for (let i = 0; i < 11; i++) expect((await post('/api/auth/login', { email: `MARY@${DEMO_EMAIL_DOMAIN}`, password: 'wrong-password' })).status).toBe(401);
-    expect((await post('/api/auth/login', { email: `mary@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD })).status).toBe(200);
+    expect((await post('/api/auth/login', { email: `merriwyn@${DEMO_EMAIL_DOMAIN}`, password: DEMO_PASSWORD })).status).toBe(200);
   });
 
   it('still limits real accounts', async () => {
