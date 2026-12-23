@@ -1,10 +1,10 @@
-# Render Blueprint — one-click deploy of SynerPulse (web app + API) with PostgreSQL.
+# Render Blueprint — one-click deploy of SynerPulse (web app + API). PostgreSQL is external: see DATABASE_URL.
 # Use the "Deploy to Render" button in README.md, or Render dashboard → New → Blueprint → this repo.
-# Free plans have limits (idle services sleep; free databases expire) — see docs/DEPLOYMENT.md.
+# Free plans have limits (idle services sleep) — see docs/DEPLOYMENT.md.
 #
-# ⚠ Never rename the service or the database below once the site has users. Render matches Blueprint
-#   resources by name, so a new name creates a NEW, EMPTY database and every existing account is left
-#   behind in the old one. That happened on 2026-11-20 (familypulse-db → synerpulse-db).
+# ⚠ Never rename the service below once the site has users: Render matches Blueprint resources by name.
+#   The database is not a Render one, because Render deletes free databases about 44 days after creation
+#   (the likely cause of the December 2026 outage).
 services:
   - type: web
     name: synerpulse
@@ -14,10 +14,10 @@ services:
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
+      # Secret, set in the dashboard (Render ignores `sync: false` values when it re-syncs a Blueprint).
+      # Supabase session pooler URL plus ?sslmode=require&uselibpqcompat=true — see docs/DEPLOYMENT.md.
       - key: DATABASE_URL
-        fromDatabase:
-          name: synerpulse-db
-          property: connectionString
+        sync: false
       # Render terminates TLS in front of the app; APP_ORIGIN defaults to RENDER_EXTERNAL_URL.
       # Traffic arrives Cloudflare → Render load balancer → app, so trusting a single hop would make
       # every visitor share a Cloudflare edge IP in the rate limiter (S4-7). See apps/api/src/lib/proxy.ts.
@@ -40,9 +40,3 @@ services:
       # Set EMAIL_TRANSPORT=smtp and SMTP_URL in the dashboard to send real email.
       - key: EMAIL_TRANSPORT
         value: console
-
-databases:
-  - name: synerpulse-db
-    plan: free
-    databaseName: synerpulse
-    user: synerpulse
