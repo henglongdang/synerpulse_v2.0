@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
+import { logger } from '../lib/logger';
 import * as schema from './schema';
 
 /**
@@ -33,6 +34,9 @@ export async function openDatabase(opts: { databaseUrl?: string; pgliteDir?: str
     const { drizzle } = await import('drizzle-orm/node-postgres');
     const { migrate } = await import('drizzle-orm/node-postgres/migrator');
     const pool = new Pool({ connectionString: opts.databaseUrl, max: opts.poolMax ?? 10 });
+    // Without a listener, a dropped idle connection (database restart, pooler timeout) is an unhandled
+    // 'error' event and kills the process. The pool replaces the connection on the next query.
+    pool.on('error', (err) => logger.warn({ err: { message: err.message } }, 'idle database connection lost'));
     const db = drizzle(pool, { schema });
     return {
       db,

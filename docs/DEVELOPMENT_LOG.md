@@ -6,7 +6,7 @@
 
 What remains, in priority order:
 
-1. **Before ~2026-12-20: keep the database.** The Render free PostgreSQL was created around 2026-11-20, and free databases are time-limited (30 days under Render's terms when this was written; confirm the date in the dashboard). Upgrade the plan, or move `DATABASE_URL` to Neon or Supabase, before it expires. Otherwise every real account is lost.
+1. **Finish the move to Supabase.** The Render free PostgreSQL expired around 2026-12-20 and the site has been down since. Set `DATABASE_URL` in Render to the Supabase project `synerpulse` (`docs/DEPLOYMENT.md` → *Database: Supabase*). Old accounts can only be recovered by upgrading `synerpulse-db` on Render before it is deleted, around 2027-01-03.
 2. **Turn on real email (SMTP).** `EMAIL_TRANSPORT=console` means live password-reset emails never arrive. The reset page now says so (`/api/meta`), but a real user who forgets their password is still locked out.
 3. **Product decision: future-dated entries.** Current balances and net worth include entries dated after "today", while the net-worth history up to today does not. Decide whether "current" should exclude them (show them as *scheduled*), then change the balance queries (`accounts/service.ts`, `finance/service.ts`) and the dashboard together.
 4. **Logo decision.** The wordmark reads "PULSE" (the original FamilyPulse art), while the product is SynerPulse. Ask a designer; `brand/README.md` forbids redrawing it.
@@ -17,6 +17,15 @@ What remains, in priority order:
 Housekeeping the user should know about:
 - During screenshotting, a stray folder was created at `C:\c\Users\dangh\AppData\Local\Temp\claude\…\scratchpad\shots` (2 PNGs, caused by a Git Bash path conversion). Removing it was blocked by a safety check, so the user can delete `C:\c` manually.
 - `npm audit` reports moderate advisories only in dev/build tooling: drizzle-kit's bundled esbuild, and glob/minimatch via workbox-build. These are not shipped to the runtime.
+
+---
+
+## Session 9 — 2026-12-22 (database moved off Render)
+The Uptime workflow began failing on 2026-12-18 and has not passed since 2026-12-20. The dates match the 30-day limit of Render's free database (not confirmed in the Render dashboard).
+- **Hosting:** `render.yaml` no longer creates a Render database; `DATABASE_URL` is a dashboard secret pointing at a free Supabase project. Public Data API access to new tables was revoked there before any table existed.
+- **Connection string:** plain `sslmode=require` is refused by Supabase's pooler with the current `pg` driver. Checked: it needs `&uselibpqcompat=true`.
+- **API:** `db/client.ts` now handles errors on idle connections. Before, a dropped connection was an unhandled event that ended the process.
+- **Folder:** the project moved to `C:\Projects\synerpulse`.
 
 ---
 

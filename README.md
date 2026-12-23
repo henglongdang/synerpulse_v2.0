@@ -50,7 +50,7 @@ In development, password-reset and invitation emails are printed to the API cons
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/henglongdang/synerpulse_v2.0)
 
-The button creates the web app and a PostgreSQL database on [Render](https://render.com) from `render.yaml`. You sign in with GitHub and confirm. The site then offers both:
+The button creates the web app on [Render](https://render.com) from `render.yaml`. You sign in with GitHub, paste a `DATABASE_URL` from a free [Supabase](https://supabase.com) project (steps in `docs/DEPLOYMENT.md`) and confirm. The site then offers both:
 - **Create your own account**: a fresh, blank household for real use.
 - **Explore the demo household**: one click into a fictional family's finances, as any of its four members (Owner, Admin, Contributor, Viewer). Demo accounts can't change passwords, delete things or invite people, and the demo resets daily, so visitors can't spoil it for each other.
 
